@@ -1,0 +1,3 @@
+# No publicar el código SQL ni las pruebas (no son secretos, pero no hace falta servirlos).
+/supabase/*  /404.html  404
+/README.md   /404.html  404
