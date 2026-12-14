@@ -13,6 +13,6 @@
  *     detecta.
  */
 window.GAPPY_CONFIG = Object.freeze({
-  supabaseUrl: 'https://TU-PROYECTO.supabase.co',
-  supabaseAnonKey: 'TU-CLAVE-ANON-PUBLICA'
+  supabaseUrl: 'https://qgojmdzpnkhbcwijhsjv.supabase.co',
+  supabaseAnonKey: 'sb_publishable_zqtgk569qLECotMYW3VQAg_JHbjlLbt'
 });
