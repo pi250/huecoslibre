@@ -143,6 +143,11 @@
       'Fisio': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`
     };
 
+    /** Valoración real; si el negocio aún no tiene reseñas se muestra "Nuevo". */
+    function ratingText(s) {
+      return s.reviewsCount > 0 ? `${esc(s.rating)} (${esc(s.reviewsCount)})` : 'Nuevo';
+    }
+
     function renderServiceArt(cat, size = 56) {
       const map = {
         'Peluquería': `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="26" fill="#00D8B6" fill-opacity="0.16"/><circle cx="20" cy="22" r="6.5" stroke="#06183D" stroke-width="3"/><circle cx="20" cy="42" r="6.5" stroke="#00A88D" stroke-width="3"/><path d="M47 17L25 37" stroke="#06183D" stroke-width="3.2" stroke-linecap="round"/><path d="M25 27L47 47" stroke="#FF6B35" stroke-width="3.2" stroke-linecap="round"/></svg>`,
@@ -262,8 +267,12 @@
       detailSlide: 0,
       cardReturnView: 'checkout',
       lastConfirmation: null,
-      radarDraft: null
+      radarDraft: null,
+      adminTab: 'clients',  // 'clients' | 'businesses' | 'bookings'
+      adminSearch: ''
     };
+
+    const ADMIN = { stats: null, clients: [], businesses: [], bookings: [], loading: false };
 
     const CACHE = {
       profile: null,
@@ -310,15 +319,15 @@
         walkMeters: row.walk_meters,
         walkMins: row.walk_mins,
         tags: row.tags || [],
-        rating: biz.rating != null ? Number(biz.rating) : 4.8,
+        rating: biz.reviews_count > 0 && biz.rating != null ? Number(biz.rating) : 0,
         reviewsCount: biz.reviews_count || 0,
         biz: biz.name || 'Salón Gappy',
         address: biz.address || '',
         stylist: {
           name: row.stylist_name || 'Equipo del Salón',
           role: row.stylist_role || 'Especialista',
-          note: row.stylist_note || 'Te esperamos en el salón a la hora reservada.',
-          includes: (row.includes && row.includes.length) ? row.includes : ['Servicio completo']
+          note: row.stylist_note || '',
+          includes: (row.includes && row.includes.length) ? row.includes : []
         },
         bookings: (row.bookings || []).filter(b => b.status === 'active').map(b => ({
           id: b.id, cliName: b.client_name, pin: b.pin, total: b.total, qty: b.qty, method: b.method
@@ -440,9 +449,29 @@
       }
     }
 
+    async function fetchAdmin() {
+      ADMIN.loading = true;
+      const tab = STATE.adminTab;
+      try {
+        const q = STATE.adminSearch.trim();
+        const [stats, list] = await Promise.all([
+          rpc('admin_stats'),
+          STATE.adminTab === 'clients' ? rpc('admin_list_clients', { p_search: q, p_limit: 100, p_offset: 0 })
+            : STATE.adminTab === 'businesses' ? rpc('admin_list_businesses', { p_search: q, p_limit: 100, p_offset: 0 })
+            : rpc('admin_recent_bookings', { p_limit: 100 })
+        ]);
+        ADMIN.stats = stats;
+        ADMIN[tab] = list || [];
+      } finally {
+        ADMIN.loading = false;
+      }
+    }
+
     async function refreshAll() {
       if (!STATE.user) return;
-      if (STATE.role === 'biz') {
+      if (STATE.role === 'admin') {
+        await fetchAdmin();
+      } else if (STATE.role === 'biz') {
         await fetchBizSlots();
       } else {
         await Promise.all([fetchLiveSlots(), fetchClientData()]);
@@ -599,7 +628,7 @@
               <form data-submit="handleRegister" novalidate>
                 <div class="field">
                   <label for="reg-name">Nombre y apellidos</label>
-                  <input type="text" id="reg-name" autocomplete="name" maxlength="80" placeholder="Ej. Sofía Navarro" required>
+                  <input type="text" id="reg-name" autocomplete="name" maxlength="80" placeholder="Tu nombre" required>
                 </div>
                 <div class="field">
                   <label for="reg-user">Email</label>
@@ -704,6 +733,7 @@
       const u = currentUser();
       if (!u) return '';
       const isBiz = STATE.role === 'biz';
+      const isAdmin = STATE.role === 'admin';
       const bookingsCount = getUserBookings().length;
       const favCount = (u.favorites || []).length;
       const initials = u.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
@@ -719,7 +749,7 @@
               <div style="font-size:11.5px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(u.email || '')}</div>
               <div style="display:flex; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
                 <span style="font-size:10.5px; font-weight:800; background:${isBiz ? 'var(--mint-soft)' : 'var(--coral-soft)'}; color:${isBiz ? 'var(--mint-dark)' : 'var(--coral-dark)'}; padding:2px 8px; border-radius:999px;">
-                  ${isBiz ? 'Salón Asociado' : 'Cliente Gappy'}
+                  ${isAdmin ? 'Administrador' : isBiz ? 'Salón Asociado' : 'Cliente Gappy'}
                 </span>
                 ${u.phone ? `<span style="font-size:10.5px; color:var(--mute); font-weight:600;">${esc(u.phone)}</span>` : ''}
               </div>
@@ -729,8 +759,12 @@
 
           <div class="drawer-nav-scroll">
             <!-- 2. APARTADO 1 · EXPLORAR / GESTIÓN -->
-            <div class="drawer-section-label">${isBiz ? 'Gestión de Salón' : 'Explorar'}</div>
-            ${isBiz ? `
+            <div class="drawer-section-label">${isAdmin ? 'Administración' : isBiz ? 'Gestión de Salón' : 'Explorar'}</div>
+            ${isAdmin ? `
+              <button type="button" class="drawer-item ${STATE.view === 'admin_dash' ? 'active' : ''}" data-action="drawerNav" data-arg="admin_dash">
+                <span class="drawer-item-left">${ICONS.shield} <span>Panel de administración</span></span>
+              </button>
+            ` : isBiz ? `
               <button type="button" class="drawer-item ${STATE.view === 'biz_dash' ? 'active' : ''}" data-action="drawerNav" data-arg="biz_dash">
                 <span class="drawer-item-left">${ICONS.clock} <span>Agenda de Hoy</span></span>
               </button>
@@ -775,10 +809,11 @@
               <span class="drawer-item-left">${ICONS.bell} <span>Notificaciones</span></span>
               ${ICONS.chevronRight}
             </button>
+            ${isAdmin ? '' : `
             <button type="button" class="drawer-item ${STATE.view === 'account_payments' ? 'active' : ''}" data-action="drawerNav" data-arg="account_payments">
               <span class="drawer-item-left">${ICONS.card} <span>${isBiz ? 'Cuenta de cobros y NIF' : 'Métodos de pago'}</span></span>
               ${ICONS.chevronRight}
-            </button>
+            </button>`}
 
             <!-- 4. APARTADO 3 · AYUDA Y LEGAL -->
             <div class="drawer-section-label">Ayuda y Legal</div>
@@ -845,7 +880,7 @@
               type="search"
               id="search-input"
               value="${esc(STATE.searchQuery)}"
-              placeholder="Busca salon marea, estetica, unas, fisio..."
+              placeholder="Busca servicio, salón o barrio..."
               data-input="handleSearchInput"
               aria-label="Buscar negocio, servicio o barrio sin importar tildes"
             >
@@ -908,8 +943,7 @@
 
                     <div class="slot-rating">
                       ${ICONS.star}
-                      <span>${esc(s.rating)}</span>
-                      <span style="color:var(--mute); font-weight:500;">(${esc(s.reviewsCount)})</span>
+                      <span>${ratingText(s)}</span>
                     </div>
 
                     <div class="slot-bottom">
@@ -959,7 +993,7 @@
                     <div class="deal-row-biz">${esc(s.biz)} · Hoy ${esc(formatHour(s.t))}</div>
                     <div class="deal-row-meta">
                       <span style="display:inline-flex; align-items:center; gap:3px; color:var(--mint-dark);">${ICONS.walk} ${esc(s.walkMeters)} m · ${esc(s.walkMins)} min</span>
-                      <span>· ★ ${esc(s.rating)}</span>
+                      <span>· ★ ${ratingText(s)}</span>
                     </div>
                   </div>
                   <div class="deal-row-right tabular">
@@ -971,9 +1005,14 @@
             </div>
           ` : `
             <div class="input-card" style="text-align:center; padding:34px 20px;">
-              <p style="font-weight:800; font-size:16px; color:var(--navy); margin-bottom:6px;">No encontramos huecos con esa búsqueda</p>
-              <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Prueba con otro negocio, servicio o amplía la distancia máxima.</p>
-              <button type="button" class="btn-pill navy" style="padding:13px 20px; font-size:13.5px;" data-action="resetFilters">Ver todos los huecos de Gappy</button>
+              ${CACHE.slots.length === 0 ? `
+                <p style="font-weight:800; font-size:16px; color:var(--navy); margin-bottom:6px;">Todavía no hay huecos publicados</p>
+                <p style="font-size:13px; color:var(--mute);">Cuando un negocio de tu zona libere una cita aparecerá aquí al momento.</p>
+              ` : `
+                <p style="font-weight:800; font-size:16px; color:var(--navy); margin-bottom:6px;">No encontramos huecos con esa búsqueda</p>
+                <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Prueba con otro negocio, servicio o amplía la distancia máxima.</p>
+                <button type="button" class="btn-pill navy" style="padding:13px 20px; font-size:13.5px;" data-action="resetFilters">Ver todos los huecos</button>
+              `}
             </div>
           `}
         </div>
@@ -1025,8 +1064,8 @@
       const st = s.stylist || {
         name: 'Equipo del Salón',
         role: 'Especialista',
-        note: 'Te esperamos en el salón a la hora reservada.',
-        includes: ['Servicio completo']
+        note: '',
+        includes: []
       };
 
       let slideHtml = '';
@@ -1049,7 +1088,7 @@
           <div style="width:100%;">
             <div style="font-size:12.5px; font-weight:800; color:var(--navy); margin-bottom:10px;">Qué incluye este turno:</div>
             <div style="display:flex; flex-direction:column; gap:8px;">
-              ${st.includes.map(item => `
+              ${(st.includes.length ? st.includes : [`${s.s} · ${s.d} min`]).map(item => `
                 <div style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--ink-soft);">
                   ${ICONS.check}
                   <span>${esc(item)}</span>
@@ -1060,17 +1099,16 @@
         `;
       } else {
         const cachedRevs = CACHE.reviews[s.bizId] || [];
-        const revs = cachedRevs.length
-          ? cachedRevs
-          : [{ author: 'Cliente Gappy', rating: 5, text: 'Atención puntual y resultado impecable.' }];
+        const revs = cachedRevs;
         slideHtml = `
           <div style="width:100%; display:flex; flex-direction:column; gap:9px;">
-            <div style="font-size:12px; font-weight:800; color:var(--navy);">Reseñas verificadas (${esc(s.reviewsCount)})</div>
+            <div style="font-size:12px; font-weight:800; color:var(--navy);">Reseñas (${esc(revs.length)})</div>
+            ${revs.length ? '' : '<p style="font-size:12.5px; color:var(--mute);">Este negocio todavía no tiene reseñas.</p>'}
             ${revs.map(r => `
               <div style="background:var(--card-soft); padding:10px 12px; border-radius:14px;">
                 <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:800; margin-bottom:3px;">
                   <span>${esc(r.author)}</span>
-                  <span style="color:var(--gold);">★★★★★</span>
+                  <span style="color:var(--gold);">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)))}</span>
                 </div>
                 <p style="font-size:12px; color:var(--ink-soft); line-height:1.35;">“${esc(r.text)}”</p>
               </div>
@@ -1126,8 +1164,8 @@
 
           <div style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700;">
             ${ICONS.star}
-            <span>${esc(s.rating)}</span>
-            <span style="color:var(--mute); font-weight:500;">(${esc(s.reviewsCount)} reseñas verificadas)</span>
+            <span>${s.reviewsCount > 0 ? `${esc(s.rating)}` : 'Nuevo en Gappy'}</span>
+            ${s.reviewsCount > 0 ? `<span style="color:var(--mute); font-weight:500;">(${esc(s.reviewsCount)} reseñas)</span>` : ''}
           </div>
 
           <!-- Píldoras de información clave: Duración, Distancia, Cancelación gratis -->
@@ -1157,9 +1195,7 @@
                 <div style="font-size:11.5px; color:var(--mint-dark); font-weight:700;">${esc(st.role)}</div>
               </div>
             </div>
-            <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45; font-style:italic;">
-              “${esc(st.note)}”
-            </p>
+            ${st.note ? `<p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45; font-style:italic;">“${esc(st.note)}”</p>` : ''}
           </div>
 
           <!-- También libre hoy -->
@@ -1487,7 +1523,7 @@
        11B. APARTADO 2: MI CUENTA Y AJUSTES (PANTALLAS DEDICADAS CON LOCALSTORAGE)
        ========================================================================== */
     function renderSubpageTopbar(title) {
-      const homeRoute = STATE.role === 'biz' ? 'biz_dash' : 'home';
+      const homeRoute = homeViewFor(STATE.role);
       return `
         <header class="topbar">
           <div class="topbar-left">
@@ -1519,7 +1555,7 @@
               <div style="font-weight:800; font-size:16px; color:var(--navy);">${esc(u.name)}</div>
               <div style="font-size:12.5px; color:var(--mute);">Cuenta: <strong>${esc(u.email)}</strong></div>
               <span style="display:inline-block; margin-top:4px; font-size:11px; font-weight:800; background:${isBiz ? 'var(--mint-soft)' : 'var(--coral-soft)'}; color:${isBiz ? 'var(--mint-dark)' : 'var(--coral-dark)'}; padding:2px 9px; border-radius:999px;">
-                ${isBiz ? 'Salón Asociado' : 'Cliente Gappy'}
+                ${STATE.role === 'admin' ? 'Administrador' : isBiz ? 'Salón Asociado' : 'Cliente Gappy'}
               </span>
             </div>
           </div>
@@ -2068,7 +2104,7 @@
 
             <div class="field">
               <label for="new-stylist">Profesional que atiende</label>
-              <input type="text" id="new-stylist" maxlength="60" placeholder="Ej. Bea Mendoza" required>
+              <input type="text" id="new-stylist" maxlength="60" placeholder="Nombre del profesional" required>
             </div>
 
             <div class="form-grid-2">
@@ -2144,6 +2180,130 @@
 
 
     /* ==========================================================================
+       12B. PANEL DE ADMINISTRACIÓN (CLIENTES, COMERCIOS Y RESERVAS)
+       ========================================================================== */
+    function fmtDate(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function adminRow(label, value) {
+      return `<div style="display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:3px 0;">
+        <span style="color:var(--mute); font-weight:600;">${esc(label)}</span>
+        <span style="color:var(--ink); font-weight:700; text-align:right; word-break:break-word;">${esc(value)}</span>
+      </div>`;
+    }
+
+    function viewAdminDash() {
+      const st = ADMIN.stats || {};
+      const tab = STATE.adminTab;
+      const tabs = [['clients', 'Clientes'], ['businesses', 'Comercios'], ['bookings', 'Reservas']];
+      const statBox = (label, value) => `
+        <div class="input-card" style="margin-bottom:0; padding:14px;">
+          <div style="font-size:11px; font-weight:700; color:var(--mute); margin-bottom:4px;">${esc(label)}</div>
+          <div class="tabular" style="font-size:22px; font-weight:800; color:var(--navy);">${esc(value)}</div>
+        </div>`;
+
+      let list = '';
+      if (ADMIN.loading) {
+        list = '<p style="font-size:13px; color:var(--mute); padding:12px 0;">Cargando…</p>';
+      } else if (tab === 'clients') {
+        list = ADMIN.clients.length ? ADMIN.clients.map(c => `
+          <div class="input-card" style="padding:14px 16px;">
+            <div style="font-weight:800; font-size:15px; color:var(--navy); margin-bottom:6px;">${esc(c.name)}</div>
+            ${adminRow('Email', c.email || '—')}
+            ${adminRow('Teléfono', c.phone || '—')}
+            ${adminRow('Barrio', c.neighborhood)}
+            ${adminRow('Alta', fmtDate(c.created_at))}
+            ${adminRow('Citas activas / totales', `${c.bookings_active} / ${c.bookings_total}`)}
+            ${adminRow('Gastado (reservas activas)', eur(c.spent))}
+            <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+              <button type="button" data-action="adminMakeBusiness" data-arg="${esc(c.id)}" style="font-size:12px; font-weight:800; color:var(--mint-dark); padding:4px 8px;">Convertir en comercio</button>
+            </div>
+          </div>
+        `).join('') : '<p style="font-size:13px; color:var(--mute); padding:12px 0;">No hay clientes que coincidan.</p>';
+      } else if (tab === 'businesses') {
+        list = ADMIN.businesses.length ? ADMIN.businesses.map(b => `
+          <div class="input-card" style="padding:14px 16px;">
+            <div style="font-weight:800; font-size:15px; color:var(--navy); margin-bottom:6px;">${esc(b.name)}</div>
+            ${adminRow('Email', b.email || '—')}
+            ${adminRow('Teléfono', b.phone || '—')}
+            ${adminRow('Dirección', b.address)}
+            ${adminRow('Barrio', b.neighborhood)}
+            ${adminRow('Razón social / CIF', b.fiscal_name ? `${b.fiscal_name} · ${b.cif}` : 'Sin completar')}
+            ${adminRow('IBAN', b.iban_masked || 'Sin completar')}
+            ${adminRow('Huecos en vivo / publicados', `${b.slots_live} / ${b.slots_total}`)}
+            ${adminRow('Reservas activas', b.bookings_total)}
+            ${adminRow('Facturación (reservas activas)', eur(b.revenue))}
+            ${adminRow('Alta', fmtDate(b.created_at))}
+          </div>
+        `).join('') : '<p style="font-size:13px; color:var(--mute); padding:12px 0;">No hay comercios que coincidan.</p>';
+      } else {
+        list = ADMIN.bookings.length ? ADMIN.bookings.map(b => `
+          <div class="input-card" style="padding:14px 16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-weight:800; font-size:14.5px; color:var(--navy);">${esc(b.service)}</span>
+              <span style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:${b.status === 'active' ? 'var(--mint-soft)' : 'var(--coral-soft)'}; color:${b.status === 'active' ? 'var(--mint-dark)' : 'var(--coral-dark)'};">${b.status === 'active' ? 'Activa' : 'Cancelada'}</span>
+            </div>
+            ${adminRow('Cliente', `${b.client_name}${b.client_email ? ' · ' + b.client_email : ''}`)}
+            ${adminRow('Comercio', b.business_name)}
+            ${adminRow('Cita', fmtDate(b.starts_at))}
+            ${adminRow('Pago', `${b.method} · ${eur(b.total)}`)}
+            ${adminRow('Reservada', fmtDate(b.created_at))}
+          </div>
+        `).join('') : '<p style="font-size:13px; color:var(--mute); padding:12px 0;">Todavía no hay reservas.</p>';
+      }
+
+      return `
+        <div class="scroll-area fade-in">
+          <header class="topbar">
+            <div class="topbar-left">
+              <button type="button" class="icon-btn" data-action="toggleDrawer" data-arg="true" aria-label="Menú">${ICONS.menu}</button>
+              ${renderGappyHeaderLogo()}
+            </div>
+            <span style="font-size:11.5px; font-weight:800; background:var(--navy); color:var(--mint); padding:6px 11px; border-radius:999px;">Admin</span>
+          </header>
+
+          <h1 class="hero-title">Panel de <strong>administración</strong></h1>
+
+          <div class="form-grid-2" style="margin-bottom:10px;">
+            ${statBox('Clientes', st.clients ?? '—')}
+            ${statBox('Comercios', st.businesses ?? '—')}
+          </div>
+          <div class="form-grid-2" style="margin-bottom:10px;">
+            ${statBox('Huecos en vivo', st.live_slots ?? '—')}
+            ${statBox('Citas activas', st.active_bookings ?? '—')}
+          </div>
+          <div class="form-grid-2" style="margin-bottom:18px;">
+            ${statBox('Reservas hoy', st.bookings_today ?? '—')}
+            ${statBox('Ingresos hoy', st.revenue_today != null ? eur(st.revenue_today) : '—')}
+          </div>
+
+          <div style="display:flex; gap:6px; background:var(--card-soft); padding:5px; border-radius:14px; margin-bottom:12px;">
+            ${tabs.map(([k, label]) => `
+              <button type="button" data-action="adminTab" data-arg="${k}" style="flex:1; padding:9px; border-radius:10px; font-size:13px; font-weight:800; ${tab === k ? 'background:var(--navy); color:#FFFFFF;' : 'color:var(--mute);'}">${label}</button>
+            `).join('')}
+          </div>
+
+          ${tab !== 'bookings' ? `
+            <div class="search-bar">
+              ${ICONS.search}
+              <input type="search" id="admin-search" value="${esc(STATE.adminSearch)}" maxlength="80"
+                placeholder="${tab === 'clients' ? 'Buscar por nombre, email o teléfono' : 'Buscar por nombre, email o dirección'}"
+                data-input="adminSearch" aria-label="Buscar">
+            </div>
+          ` : ''}
+
+          <div class="section-head">
+            <h2 class="section-title">${tab === 'clients' ? 'Clientes' : tab === 'businesses' ? 'Comercios' : 'Últimas reservas'}</h2>
+            <button type="button" data-action="adminRefresh" class="section-sub" style="font-weight:800;">Actualizar</button>
+          </div>
+          ${list}
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
        13. CONTROLADOR PRINCIPAL
        ========================================================================== */
     function viewBoot() {
@@ -2199,7 +2359,8 @@
         legal_cookies: viewLegalCookies,
         biz_dash: viewBizDash,
         biz_new: viewBizNew,
-        biz_settings: viewBizSettings
+        biz_settings: viewBizSettings,
+        admin_dash: viewAdminDash
       };
 
       // Control de acceso en el cliente (la autorización real la hace el servidor).
@@ -2207,12 +2368,18 @@
       const bizViews = ['biz_dash', 'biz_new', 'biz_settings'];
       const cliViews = ['home', 'detail', 'checkout', 'card_form', 'success', 'bookings', 'favorites', 'radar', 'how'];
       if (!publicViews.includes(STATE.view) && !STATE.user) STATE.view = 'login';
-      if (STATE.role === 'biz' && cliViews.includes(STATE.view)) STATE.view = 'biz_dash';
-      if (STATE.role === 'cli' && bizViews.includes(STATE.view)) STATE.view = 'home';
+      const adminViews = ['admin_dash'];
+      if (STATE.role === 'biz' && (cliViews.includes(STATE.view) || adminViews.includes(STATE.view))) STATE.view = 'biz_dash';
+      if (STATE.role === 'cli' && (bizViews.includes(STATE.view) || adminViews.includes(STATE.view))) STATE.view = 'home';
+      if (STATE.role === 'admin' && (cliViews.includes(STATE.view) || bizViews.includes(STATE.view) || STATE.view === 'account_payments')) STATE.view = 'admin_dash';
 
       const activeRenderer = views[STATE.view] || viewLogin;
       const drawerHtml = STATE.user && !publicViews.includes(STATE.view) ? renderDrawer() : '';
       $('view-container').innerHTML = `${activeRenderer()}${drawerHtml}`;
+    }
+
+    function homeViewFor(role) {
+      return role === 'admin' ? 'admin_dash' : role === 'biz' ? 'biz_dash' : 'home';
     }
 
     function navTo(view) {
@@ -2341,8 +2508,8 @@
       try {
         await fetchProfile();
         await refreshAll();
-        startRealtime();
-        navTo(STATE.role === 'biz' ? 'biz_dash' : 'home');
+        if (STATE.role !== 'admin') startRealtime();
+        navTo(homeViewFor(STATE.role));
       } catch (err) {
         console.warn('[gappy]', err && (err.code || err.message));
         toast(friendlyError(err));
@@ -2365,6 +2532,7 @@
       STATE.role = null;
       STATE.email = '';
       STATE.drawerOpen = false;
+      STATE.authMode = 'login';
       STATE.authError = '';
       STATE.authInfo = '';
       STATE.lastConfirmation = null;
@@ -2377,6 +2545,12 @@
       CACHE.favoriteSlots = [];
       CACHE.cards = [];
       CACHE.bizSlots = [];
+      ADMIN.stats = null;
+      ADMIN.clients = [];
+      ADMIN.businesses = [];
+      ADMIN.bookings = [];
+      STATE.adminSearch = '';
+      STATE.adminTab = 'clients';
     }
 
     /* ---------- Navegación y filtros ---------- */
@@ -2864,6 +3038,53 @@
       });
     }
 
+    /* ---------- Acciones del panel de administración ---------- */
+    function adminTab(tab) {
+      if (!['clients', 'businesses', 'bookings'].includes(tab)) return;
+      STATE.adminTab = tab;
+      STATE.adminSearch = '';
+      ADMIN.loading = true;
+      render();
+      // No usa withBusy: cambiar de pestaña siempre debe cargar su lista.
+      const requested = tab;
+      fetchAdmin()
+        .catch(err => toast(friendlyError(err)))
+        .finally(() => { if (STATE.adminTab === requested && STATE.view === 'admin_dash') render(); });
+    }
+
+    let adminSearchTimer = null;
+    function adminSearch(el) {
+      STATE.adminSearch = String(el.value || '').slice(0, 80);
+      clearTimeout(adminSearchTimer);
+      adminSearchTimer = setTimeout(async () => {
+        try { await fetchAdmin(); } catch (err) { toast(friendlyError(err)); }
+        render();
+        const inp = $('admin-search');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 350);
+    }
+
+    function adminRefresh() {
+      withBusy(async () => { await fetchAdmin(); render(); toast('Datos actualizados'); });
+    }
+
+    function adminMakeBusiness(userId) {
+      const client = ADMIN.clients.find(c => c.id === userId);
+      if (!client) return;
+      const name = window.prompt(`Nombre comercial para ${client.name} (${client.email}):`, client.name);
+      if (!name) return;
+      const address = window.prompt('Dirección completa del comercio:');
+      if (!address) return;
+      const hood = window.prompt(`Barrio (${BARRIOS.join(', ')}):`, 'Salamanca');
+      if (!hood || !BARRIOS.includes(hood.trim())) return toast('Barrio no válido');
+      withBusy(async () => {
+        await rpc('admin_set_business', { p_user_id: userId, p_name: name.trim(), p_address: address.trim(), p_neighborhood: hood.trim() });
+        await fetchAdmin();
+        toast(`${name.trim()} ya es un comercio`);
+        render();
+      });
+    }
+
     let toastTimer;
     function toast(msg) {
       const t = $('toast');
@@ -2883,6 +3104,7 @@
       shareSlot, openCardForm, completeBooking, releaseUserBooking, toggleRadarCat,
       toggleSecurityPref, toggleNotifPref, removeUserCard, requestDataExport, requestAccountDeletion,
       toggleCookiePref, saveCookiePrefs, removeBizSlot, selectCategory, setSort, setWalk,
+      adminTab, adminRefresh, adminMakeBusiness,
       handleSearchInput: () => handleSearchInput('')
     };
     const SUBMIT_ACTIONS = {
@@ -2893,7 +3115,7 @@
     const INPUT_ACTIONS = {
       handleSearchInput: el => handleSearchInput(el.value),
       updatePasswordStrength: el => updatePasswordStrength(el.value),
-      formatCardNum, formatCardExp,
+      formatCardNum, formatCardExp, adminSearch,
       updateBizPreview: () => updateBizPreview()
     };
 

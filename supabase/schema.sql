@@ -54,7 +54,7 @@ create table if not exists public.businesses (
                        check (neighborhood in ('Salamanca', 'Malasaña', 'Chamberí', 'Chueca', 'Retiro', 'La Latina')),
   default_walk_meters  integer not null default 400 check (default_walk_meters between 0 and 5000),
   default_walk_mins    integer not null default 5 check (default_walk_mins between 0 and 60),
-  rating               numeric(2, 1) not null default 4.8 check (rating between 0 and 5),
+  rating               numeric(2, 1) not null default 0 check (rating between 0 and 5),
   reviews_count        integer not null default 0 check (reviews_count >= 0),
   created_at           timestamptz not null default now()
 );
@@ -704,8 +704,8 @@ begin
     'live', v_biz.default_walk_meters, v_biz.default_walk_mins,
     array[lower(p_cat), lower(v_service), lower(v_biz.name)],
     coalesce(nullif(v_stylist, ''), 'Equipo del Salón'), 'Especialista',
-    'Acabamos de abrir este hueco de última hora. Te esperamos con atención personalizada.',
-    array['Diagnóstico personalizado', 'Productos profesionales incluidos', 'Acabado de salón']
+    '',
+    '{}'::text[]
   ) returning id into v_id;
   return v_id;
 end;
@@ -806,6 +806,182 @@ end;
 $$;
 
 -- -----------------------------------------------------------------------------
+-- 9B. Panel de administración (lectura de clientes y comercios)
+-- -----------------------------------------------------------------------------
+-- El rol 'admin' solo se concede desde el SQL Editor con admin_grant_admin().
+-- Los administradores NO tienen permisos directos sobre las tablas: solo pueden
+-- leer a través de estas funciones, que comprueban el rol en cada llamada.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('cli', 'biz', 'admin'));
+alter table public.businesses alter column rating set default 0;
+
+create or replace function public.admin_grant_admin(p_email text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid;
+begin
+  select id into v_uid from auth.users where lower(email) = lower(p_email);
+  if v_uid is null then
+    raise exception 'No existe ningún usuario con el email %', p_email;
+  end if;
+  insert into public.profiles (id, role, name) values (v_uid, 'admin', 'Administrador')
+  on conflict (id) do update set role = 'admin';
+  delete from public.businesses where id = v_uid
+    and not exists (select 1 from public.slots s where s.business_id = v_uid);
+  return v_uid;
+end;
+$$;
+
+create or replace function public.admin_stats()
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public._require_role('admin');
+begin
+  return json_build_object(
+    'clients', (select count(*) from public.profiles where role = 'cli'),
+    'businesses', (select count(*) from public.profiles where role = 'biz'),
+    'live_slots', (select count(*) from public.slots where status = 'live' and starts_at > now() and spots_left > 0),
+    'active_bookings', (select count(*) from public.bookings b join public.slots s on s.id = b.slot_id
+                          where b.status = 'active' and s.starts_at > now()),
+    'bookings_today', (select count(*) from public.bookings where created_at >= date_trunc('day', now())),
+    'revenue_today', (select coalesce(sum(total), 0) from public.bookings
+                       where status = 'active' and created_at >= date_trunc('day', now()))
+  );
+end;
+$$;
+
+create or replace function public.admin_list_clients(p_search text default '', p_limit integer default 50, p_offset integer default 0)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public._require_role('admin');
+  v_q   text := '%' || lower(public._clean_text(p_search, 80)) || '%';
+begin
+  return coalesce((
+    select json_agg(row_to_json(t) order by t.created_at desc)
+    from (
+      select p.id, p.name, u.email, p.phone, p.neighborhood, p.created_at,
+             (select count(*) from public.bookings b where b.client_id = p.id) as bookings_total,
+             (select count(*) from public.bookings b join public.slots s on s.id = b.slot_id
+               where b.client_id = p.id and b.status = 'active' and s.starts_at > now()) as bookings_active,
+             (select coalesce(sum(b.total), 0) from public.bookings b where b.client_id = p.id and b.status = 'active') as spent
+        from public.profiles p
+        join auth.users u on u.id = p.id
+       where p.role = 'cli'
+         and (lower(p.name) like v_q or lower(u.email) like v_q or p.phone like v_q)
+       order by p.created_at desc
+       limit least(greatest(coalesce(p_limit, 50), 1), 200)
+      offset greatest(coalesce(p_offset, 0), 0)
+    ) t
+  ), '[]'::json);
+end;
+$$;
+
+create or replace function public.admin_list_businesses(p_search text default '', p_limit integer default 50, p_offset integer default 0)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public._require_role('admin');
+  v_q   text := '%' || lower(public._clean_text(p_search, 80)) || '%';
+begin
+  return coalesce((
+    select json_agg(row_to_json(t) order by t.created_at desc)
+    from (
+      select b.id, b.name, u.email, p.phone, b.address, b.neighborhood, b.rating, b.reviews_count, b.created_at,
+             bb.fiscal_name, bb.cif,
+             case when bb.iban is null then null else '•••• ' || right(bb.iban, 4) end as iban_masked,
+             (select count(*) from public.slots s where s.business_id = b.id and s.status <> 'withdrawn') as slots_total,
+             (select count(*) from public.slots s where s.business_id = b.id and s.status = 'live'
+                and s.starts_at > now() and s.spots_left > 0) as slots_live,
+             (select count(*) from public.bookings bk join public.slots s on s.id = bk.slot_id
+               where s.business_id = b.id and bk.status = 'active') as bookings_total,
+             (select coalesce(sum(bk.total), 0) from public.bookings bk join public.slots s on s.id = bk.slot_id
+               where s.business_id = b.id and bk.status = 'active') as revenue
+        from public.businesses b
+        join public.profiles p on p.id = b.id
+        join auth.users u on u.id = b.id
+        left join public.business_billing bb on bb.id = b.id
+       where lower(b.name) like v_q or lower(u.email) like v_q or lower(b.address) like v_q
+       order by b.created_at desc
+       limit least(greatest(coalesce(p_limit, 50), 1), 200)
+      offset greatest(coalesce(p_offset, 0), 0)
+    ) t
+  ), '[]'::json);
+end;
+$$;
+
+create or replace function public.admin_recent_bookings(p_limit integer default 50)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public._require_role('admin');
+begin
+  return coalesce((
+    select json_agg(row_to_json(t) order by t.created_at desc)
+    from (
+      select bk.id, bk.client_name, cu.email as client_email, b.name as business_name,
+             s.service, s.starts_at, bk.total, bk.method, bk.status, bk.created_at
+        from public.bookings bk
+        join public.slots s on s.id = bk.slot_id
+        join public.businesses b on b.id = s.business_id
+        left join auth.users cu on cu.id = bk.client_id
+       order by bk.created_at desc
+       limit least(greatest(coalesce(p_limit, 50), 1), 200)
+    ) t
+  ), '[]'::json);
+end;
+$$;
+
+-- El administrador puede convertir un cliente en comercio desde el panel.
+create or replace function public.admin_set_business(p_user_id uuid, p_name text, p_address text, p_neighborhood text default 'Salamanca')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin uuid := public._require_role('admin');
+  v_name  text := public._clean_text(p_name, 80);
+  v_addr  text := public._clean_text(p_address, 140);
+begin
+  if v_name = '' or char_length(v_addr) < 3 then
+    raise exception 'Nombre y dirección son obligatorios.' using errcode = 'P0001';
+  end if;
+  if p_neighborhood not in ('Salamanca', 'Malasaña', 'Chamberí', 'Chueca', 'Retiro', 'La Latina') then
+    raise exception 'Barrio no válido.' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_user_id and role = 'cli') then
+    raise exception 'Solo se puede convertir en comercio a un cliente.' using errcode = 'P0001';
+  end if;
+  update public.profiles set role = 'biz', name = v_name, neighborhood = p_neighborhood where id = p_user_id;
+  insert into public.businesses (id, name, address, neighborhood)
+  values (p_user_id, v_name, v_addr, p_neighborhood)
+  on conflict (id) do update set name = excluded.name, address = excluded.address, neighborhood = excluded.neighborhood;
+end;
+$$;
+
+-- -----------------------------------------------------------------------------
 -- 10. Permisos de ejecución de funciones
 -- -----------------------------------------------------------------------------
 -- Por defecto Postgres concede EXECUTE a PUBLIC: lo quitamos de todas.
@@ -826,8 +1002,15 @@ grant execute on function
   public.create_slot(text, text, text, integer, integer, integer, integer, integer),
   public.withdraw_slot(bigint),
   public.update_business(text, text),
-  public.save_business_billing(text, text, text)
+  public.save_business_billing(text, text, text),
+  public.admin_stats(),
+  public.admin_list_clients(text, integer, integer),
+  public.admin_list_businesses(text, integer, integer),
+  public.admin_recent_bookings(integer),
+  public.admin_set_business(uuid, text, text, text)
 to authenticated;
+-- (admin_stats / admin_list_* / admin_set_business comprueban internamente que
+--  quien llama tiene rol 'admin'; para el resto devuelven "No tienes permiso".)
 -- Las funciones con prefijo _ y admin_* no se conceden a nadie: PostgREST no
 -- las expone y solo se pueden ejecutar desde el SQL Editor.
 

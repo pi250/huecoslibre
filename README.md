@@ -9,7 +9,6 @@ js/config.js          URL y clave PÚBLICA (anon) de Supabase  ← rellenar
 js/app.js             Aplicación
 vendor/supabase.js    supabase-js 2.120.0 servido desde tu dominio (sin CDN de terceros)
 supabase/schema.sql   Tablas, RLS, funciones RPC, índices, Realtime
-supabase/seed.sql     Datos de demostración (opcional)
 supabase/tests/       Pentest de la base de datos y prueba de concurrencia
 _headers, _redirects  Cabeceras de seguridad (Netlify / Cloudflare Pages)
 vercel.json           Cabeceras de seguridad (Vercel)
@@ -28,10 +27,19 @@ vercel.json           Cabeceras de seguridad (Vercel)
    ```sql
    select public.admin_make_business('salon@email.com', 'Nombre del salón', 'C/ Dirección, 1 · Barrio', 'Salamanca');
    ```
-   Para datos de demo, edita los emails de `supabase/seed.sql` y ejecútalo.
-5. **Project Settings → API**: copia *Project URL* y la clave **anon / publishable** en `js/config.js`.
+   (El administrador también puede hacerlo desde su panel: pestaña *Clientes → Convertir en comercio*.)
+5. **Cuenta de administrador**: crea tu usuario en *Authentication → Users → Add user* (marca *Auto Confirm User*)
+   y ejecuta en el SQL Editor:
+   ```sql
+   select public.admin_grant_admin('tu-email@ejemplo.com');
+   ```
+   Al entrar en la web con esa cuenta verás el **Panel de administración**: estadísticas, clientes
+   (nombre, email, teléfono, citas, gasto), comercios (datos, CIF, IBAN enmascarado, huecos, facturación)
+   y las últimas reservas de todos. El administrador no tiene acceso directo a las tablas: solo lee a
+   través de funciones que comprueban su rol en cada llamada.
+6. **Project Settings → API**: copia *Project URL* y la clave **anon / publishable** en `js/config.js`.
    ⚠️ Nunca uses la clave `service_role` / `sb_secret_…`: la app la detecta y se niega a arrancar.
-6. Publica la carpeta en cualquier hosting estático (GitHub Pages, Netlify, Cloudflare Pages, Vercel).
+7. Publica la carpeta en cualquier hosting estático (GitHub Pages, Netlify, Cloudflare Pages, Vercel).
    En Netlify/Cloudflare/Vercel se aplican además las cabeceras de `_headers` / `vercel.json`
    (HSTS, `frame-ancestors`, `nosniff`…). En GitHub Pages solo se aplica la CSP del `<meta>`.
 
@@ -42,7 +50,7 @@ vercel.json           Cabeceras de seguridad (Vercel)
 | Robo de tokens / claves en el código fuente | Solo se publica la clave *anon*, que es pública por diseño. Sin contraseñas, IBAN ni usuarios hardcodeados. Guardia contra la clave `service_role`. |
 | Acceso a datos ajenos | RLS en todas las tablas: cada usuario solo lee lo suyo; los negocios solo ven reservas de sus huecos; el IBAN/CIF solo lo ve su dueño. `anon` no puede leer nada. |
 | Manipular precios, PIN, roles o reservas desde la consola | `anon`/`authenticated` **no tienen INSERT/UPDATE/DELETE**. Toda escritura pasa por funciones RPC que validan identidad, rol, propiedad y rangos; el precio y el PIN (aleatorio criptográfico) se calculan en el servidor. |
-| Escalada de privilegios al registrarse | El rol nunca se lee de `user_metadata`: todo registro es `cli`. Solo `admin_make_business` (no expuesta por la API) crea negocios. |
+| Escalada de privilegios al registrarse | El rol nunca se lee de `user_metadata`: todo registro es `cli`. Solo `admin_grant_admin` / `admin_make_business` (no expuestas por la API) o un administrador desde su panel cambian roles. |
 | Overbooking / condiciones de carrera | `SELECT … FOR UPDATE` en la reserva + índice único parcial. Probado con 40 reservas simultáneas sobre 2 plazas. |
 | Abuso / bots | Límites por usuario en las RPC (5 citas activas, 10 reservas/hora, 5 tickets/hora, 40 huecos/día, 5 tarjetas, 200 favoritos) + rate limits de Supabase Auth. |
 | XSS | Todo dato se escapa al pintar; sin JS inline (delegación de eventos con lista blanca); CSP `script-src 'self'` que bloquea scripts inyectados aunque se colaran. |

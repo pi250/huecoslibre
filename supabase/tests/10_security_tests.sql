@@ -245,6 +245,47 @@ select public.cancel_booking((select id from public.bookings where slot_id = 101
 reset role;
 select tests.must_equal('Tras liberar, el hueco 101 vuelve a estar en vivo', (select status || '/' || spots_left from public.slots where id = 101), 'live/1');
 
+
+-- =============================================================================
+-- I. Panel de administración
+-- =============================================================================
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000ad', 'admin@test.local', '{"name":"Admin"}');
+select public.admin_grant_admin('admin@test.local');
+
+set role anon;
+select tests.must_fail('anon pide el listado de clientes', 'select public.admin_list_clients()');
+reset role;
+
+set role authenticated;
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select tests.must_fail('Cliente pide el listado de clientes (emails)', 'select public.admin_list_clients()');
+select tests.must_fail('Cliente pide el listado de comercios', 'select public.admin_list_businesses()');
+select tests.must_fail('Cliente pide estadísticas', 'select public.admin_stats()');
+select tests.must_fail('Cliente se nombra administrador', 'select public.admin_grant_admin(''alice@test.local'')');
+select tests.must_fail('Cliente se convierte en comercio con admin_set_business',
+  'select public.admin_set_business(auth.uid(), ''Fake'', ''Calle 1'')');
+select tests.as_user('00000000-0000-0000-0000-0000000000b2');
+select tests.must_fail('Comercio pide el listado de clientes', 'select public.admin_list_clients()');
+select tests.must_fail('Comercio ve reservas de todos', 'select public.admin_recent_bookings()');
+
+select tests.as_user('00000000-0000-0000-0000-0000000000ad');
+select tests.must_equal('Admin ve todos los clientes (alice, bob, eve)',
+  (select json_array_length(public.admin_list_clients()))::text, '3');
+select tests.must_equal('Admin ve todos los comercios',
+  (select json_array_length(public.admin_list_businesses()))::text, '2');
+select tests.must_equal('Admin busca cliente por email',
+  (public.admin_list_clients('bob@') -> 0 ->> 'email'), 'bob@test.local');
+select tests.must_equal('Admin ve el IBAN solo enmascarado',
+  (select string_agg(x ->> 'iban_masked', ',' order by x ->> 'name') from json_array_elements(public.admin_list_businesses()) x), '•••• 7892,•••• 1332');
+select tests.must_fail('Admin reserva como si fuera cliente', 'select public.book_slot(110, ''salon'')');
+select tests.must_count('Admin no lee la tabla de reservas directamente (solo vía funciones)', 'select * from public.bookings', 0);
+select tests.must_count('Admin no lee datos bancarios completos', 'select * from public.business_billing', 0);
+select public.admin_set_business('00000000-0000-0000-0000-00000000000e', 'Eve Studio', 'C/ Prueba, 1', 'Retiro');
+reset role;
+select tests.must_equal('Admin convirtió a Eve en comercio',
+  (select role from public.profiles where id = '00000000-0000-0000-0000-00000000000e'), 'biz');
+
 \echo '================================================================'
 \echo ' TODAS LAS PRUEBAS DE SEGURIDAD SUPERADAS'
 \echo '================================================================'
