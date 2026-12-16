@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Droguería Villar · Calle Olmos 5, A Coruña</title>
+<meta name="description" content="Droguería de toda la vida en la calle Olmos, A Coruña. Productos de limpieza, restauración de muebles, tintes, ácidos, jabones y perfumería, con consejo en el mostrador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<script src="villar.js" defer></script>
+</head>
+<body>
+<a class="saltar" href="#principal">Saltar al contenido</a>
+
+<header class="barra">
+  <p class="barra-nombre">Droguería Villar</p>
+  <nav aria-label="Secciones">
+    <a href="#mostrador">El mostrador</a>
+    <a href="#historia">Historia</a>
+    <a href="#visita">Horario y dirección</a>
+  </nav>
+</header>
+
+<main id="principal">
+  <section class="portada" aria-labelledby="titulo">
+    <h1 id="titulo" class="rotulo">Villar</h1>
+    <p class="entradilla">Droguería en la calle Olmos de A Coruña. Vendemos lo que hace falta para limpiar, teñir, quitar, pegar y devolverle la vida a un mueble, y te explicamos cómo usarlo.</p>
+  </section>
+
+  <section id="mostrador" class="mostrador" aria-labelledby="mostrador-titulo">
+    <div class="mostrador-cabeza">
+      <h2 id="mostrador-titulo">¿Qué hay que arreglar en casa?</h2>
+      <p>Elige el problema y te contamos qué solemos recomendar en el mostrador.</p>
+    </div>
+
+    <div class="cajones" role="group" aria-label="Problemas de casa">
+      <button type="button" class="cajon" data-p="carcoma" aria-pressed="false">Una silla con carcoma</button>
+      <button type="button" class="cajon" data-p="decapar" aria-pressed="false">Quitar pintura vieja a un mueble</button>
+      <button type="button" class="cajon" data-p="brillo" aria-pressed="false">Madera sin brillo ni color</button>
+      <button type="button" class="cajon" data-p="cal" aria-pressed="false">Cal en grifos y mampara</button>
+      <button type="button" class="cajon" data-p="tenir" aria-pressed="false">Teñir una prenda</button>
+      <button type="button" class="cajon" data-p="jabon" aria-pressed="false">Hacer jabón en casa</button>
+      <button type="button" class="cajon" data-p="pinceles" aria-pressed="false">Limpiar pinceles y brochas</button>
+      <button type="button" class="cajon" data-p="otro" aria-pressed="false">Algo que no está aquí</button>
+    </div>
+
+    <div class="ficha" aria-live="polite">
+      <div class="ficha-vacia" id="ficha-vacia">
+        <p>Toca uno de los cajones de arriba.</p>
+      </div>
+      <article class="ficha-llena" id="ficha" hidden>
+        <h3 id="ficha-titulo"></h3>
+        <dl>
+          <div><dt>Lo que te llevas</dt><dd id="ficha-producto"></dd></div>
+          <div><dt>Cómo se hace</dt><dd id="ficha-uso"></dd></div>
+        </dl>
+        <p class="ficha-aviso" id="ficha-aviso"></p>
+      </article>
+    </div>
+  </section>
+
+  <section id="historia" class="historia" aria-labelledby="historia-titulo">
+    <h2 id="historia-titulo">Del mismo tronco que la farmacia de la calle Real</h2>
+    <ol class="linea">
+      <li>
+        <span class="ano">1827</span>
+        <p>José Villar Vázquez abre su botica en el centro de A Coruña. La farmacia y la droguería eran entonces un solo negocio. La farmacia sigue abierta en la calle Real, 82.</p>
+      </li>
+      <li>
+        <span class="ano">1934</span>
+        <p>La droguería se instala en el edificio del número 5 de la calle Olmos, donde está hoy.</p>
+      </li>
+      <li>
+        <span class="ano">Hoy</span>
+        <p>Seguimos en el mismo local, con los ácidos, colorantes, jabones y productos de restauración de siempre, y la perfumería y cosmética de ahora.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="visita" class="visita" aria-labelledby="visita-titulo">
+    <h2 id="visita-titulo">Ven a la tienda</h2>
+    <div class="visita-rejilla">
+      <div>
+        <p class="direccion">Calle Olmos, 5<br>15003 A Coruña</p>
+        <p class="como-llegar"><a class="boton" href="https://www.google.com/maps/search/?api=1&amp;query=Droguer%C3%ADa+Villar+Calle+Olmos+5+A+Coru%C3%B1a" rel="noopener">Abrir en el mapa</a></p>
+        <p class="nota">Junto a la plaza de María Pita, en plena zona de vinos.</p>
+      </div>
+      <table class="horario">
+        <caption>Horario</caption>
+        <tbody>
+          <tr><th scope="row">Lunes a viernes</th><td>9:30 a 14:30</td><td>17:00 a 20:30</td></tr>
+          <tr><th scope="row">Sábado</th><td>10:30 a 14:30</td><td>17:00 a 20:00</td></tr>
+          <tr><th scope="row">Domingo</th><td colspan="2">Cerrado</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <p>Droguería Villar, calle Olmos 5, A Coruña.</p>
+  <p>Limpieza, química para el hogar, restauración de muebles, tintes, perfumería y cosmética.</p>
+</footer>
+</body>
+</html>
