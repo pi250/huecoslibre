@@ -953,6 +953,32 @@ begin
 end;
 $$;
 
+-- Bandeja de soporte: mensajes enviados desde "Centro de ayuda", con el email
+-- de quien escribe para poder responderle.
+create or replace function public.admin_list_tickets(p_limit integer default 50)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public._require_role('admin');
+begin
+  return coalesce((
+    select json_agg(row_to_json(t) order by t.created_at desc)
+    from (
+      select st.id, p.name, u.email, p.role, st.message, st.created_at
+        from public.support_tickets st
+        join public.profiles p on p.id = st.user_id
+        left join auth.users u on u.id = st.user_id
+       order by st.created_at desc
+       limit least(greatest(coalesce(p_limit, 50), 1), 200)
+    ) t
+  ), '[]'::json);
+end;
+$$;
+
 -- El administrador puede convertir un cliente en comercio desde el panel.
 create or replace function public.admin_set_business(p_user_id uuid, p_name text, p_address text, p_neighborhood text default 'Salamanca')
 returns void
@@ -1007,6 +1033,7 @@ grant execute on function
   public.admin_list_clients(text, integer, integer),
   public.admin_list_businesses(text, integer, integer),
   public.admin_recent_bookings(integer),
+  public.admin_list_tickets(integer),
   public.admin_set_business(uuid, text, text, text)
 to authenticated;
 -- (admin_stats / admin_list_* / admin_set_business comprueban internamente que

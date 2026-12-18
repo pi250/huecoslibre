@@ -60,6 +60,10 @@
       border-radius: 36px;
       box-shadow: var(--shadow-shell), 0 0 0 8px rgba(255, 255, 255, 0.65);
       overflow: hidden;
+      /* `clip` recorta igual pero impide que el navegador desplace el marco en
+         horizontal (los destellos decorativos sobresalen por la derecha). */
+      overflow: clip;
+      min-width: 0;
       display: flex;
       flex-direction: column;
     }
@@ -472,15 +476,6 @@
       text-overflow: ellipsis;
     }
 
-    .slot-rating {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--ink-soft);
-      margin-bottom: 10px;
-    }
 
     .slot-bottom {
       display: flex;
@@ -798,11 +793,6 @@
       box-shadow: var(--shadow-card);
     }
 
-    .btn-pill.apple {
-      background: #11151C;
-      color: #FFFFFF;
-      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.16);
-    }
 
     .input-card {
       background: var(--card);

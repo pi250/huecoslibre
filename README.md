@@ -34,8 +34,9 @@ vercel.json           Cabeceras de seguridad (Vercel)
    select public.admin_grant_admin('tu-email@ejemplo.com');
    ```
    Al entrar en la web con esa cuenta verás el **Panel de administración**: estadísticas, clientes
-   (nombre, email, teléfono, citas, gasto), comercios (datos, CIF, IBAN enmascarado, huecos, facturación)
-   y las últimas reservas de todos. El administrador no tiene acceso directo a las tablas: solo lee a
+   (nombre, email, teléfono, citas, gasto), comercios (datos, CIF, IBAN enmascarado, huecos, facturación),
+   las últimas reservas de todos y la bandeja de **Soporte** con los mensajes del Centro de ayuda
+   (con el email de quien escribe para responderle). El administrador no tiene acceso directo a las tablas: solo lee a
    través de funciones que comprueban su rol en cada llamada.
 6. **Project Settings → API**: copia *Project URL* y la clave **anon / publishable** en `js/config.js`.
    ⚠️ Nunca uses la clave `service_role` / `sb_secret_…`: la app la detecta y se niega a arrancar.
@@ -55,7 +56,7 @@ vercel.json           Cabeceras de seguridad (Vercel)
 | Abuso / bots | Límites por usuario en las RPC (5 citas activas, 10 reservas/hora, 5 tickets/hora, 40 huecos/día, 5 tarjetas, 200 favoritos) + rate limits de Supabase Auth. |
 | XSS | Todo dato se escapa al pintar; sin JS inline (delegación de eventos con lista blanca); CSP `script-src 'self'` que bloquea scripts inyectados aunque se colaran. |
 | Inyección SQL | Consultas parametrizadas (PostgREST/RPC); funciones `security definer` con `search_path = ''`. |
-| Datos de tarjeta | Solo se envían marca y 4 últimos dígitos; el PAN y el CVC se borran del formulario y nunca salen del navegador. |
+| Datos de tarjeta | La web no pide ni guarda tarjetas: el cliente paga en el salón. |
 | Cuentas | Contraseña mín. 8 con letras y números, confirmación por email, recuperación de contraseña, reautenticación para cambiar email/contraseña, cierre de sesión al cerrar el navegador opcional, exportación y borrado de cuenta (RGPD). |
 
 ## Escalabilidad
@@ -89,7 +90,9 @@ supabase/tests/20_concurrency_test.sh 40
 
 ## Pendiente para producción real
 
-- **Pagos**: el formulario de tarjeta es una simulación. Para cobrar, integra Stripe (Elements + Edge Function con webhook).
-- **Radar WhatsApp / recordatorios**: se guardan las preferencias, pero el envío requiere una Edge Function con un proveedor (Twilio, WhatsApp Business API).
+- **Pagos online**: ahora solo existe "pagar en el salón". Para cobrar en la web, integra Stripe (Elements + Edge Function con webhook).
+- **Avisos por WhatsApp / recordatorios**: se retiraron de la interfaz porque no se enviaban. Requieren una Edge Function con un proveedor (Twilio, WhatsApp Business API).
+- **Reseñas y distancia a pie**: se retiraron porque no había forma de escribir reseñas ni de calcular la distancia real (haría falta la ubicación del usuario).
+- Las columnas y funciones antiguas (radar, notificaciones, tarjetas, reseñas) siguen en `schema.sql` para no romper datos existentes; la web ya no las usa.
 - **2FA**: se retiró el interruptor que no hacía nada; Supabase ofrece MFA TOTP si se quiere añadir.
 - El historial de git contiene la versión antigua con contraseñas `123` y datos de ejemplo ficticios; no son credenciales reales, pero no reutilices esos valores.

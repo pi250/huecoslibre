@@ -35,7 +35,26 @@
 
     const eur = n => `${n}€`;
     const formatHour = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    const minsUntil = ms => Math.max(5, Math.round((ms - Date.now()) / 60000));
+    const dayStart = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    /** "Hoy", "Mañana" o la fecha corta: los huecos pueden empezar hasta 12 h después. */
+    function dayLabel(ms) {
+      const diff = Math.round((dayStart(ms) - dayStart(Date.now())) / 86400000);
+      if (diff === 0) return 'Hoy';
+      if (diff === 1) return 'Mañana';
+      if (diff === -1) return 'Ayer';
+      return new Date(ms).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+    const whenLabel = ms => `${dayLabel(ms)} ${formatHour(ms)}`;
+    /** Tiempo que falta en formato legible: "En 35 min", "En 2 h 10 min". */
+    function untilLabel(ms) {
+      const m = Math.round((ms - Date.now()) / 60000);
+      if (m <= 0) return 'Ya ha empezado';
+      if (m < 60) return `En ${m} min`;
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r ? `En ${h} h ${r} min` : `En ${h} h`;
+    }
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const finalPrice = slot => (slot.fp != null ? slot.fp : Math.round(slot.p * (1 - slot.disc / 100)));
 
     /* ==========================================================================
@@ -113,20 +132,16 @@
       back: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06183D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
       heart: (filled) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${filled ? '#E53935' : 'none'}" stroke="${filled ? '#E53935' : 'currentColor'}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
       share: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
-      star: `<svg width="13" height="13" viewBox="0 0 24 24" fill="#F5A623" stroke="#F5A623" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-      walk: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00A88D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M7 21l3-7 3 2v5"/><path d="M10 14l2-5 4 2 2-2"/></svg>`,
       clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF6B35" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`,
       shield: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00A88D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>`,
       pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00A88D" stroke-width="2.2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
       check: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#00A88D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-      radar: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20a8 8 0 1 0-8-8"/><path d="M12 16a4 4 0 1 0-4-4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`,
       help: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
       logout: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
       plus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
       user: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
       mail: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polyline points="22,6 12,13 2,6"/></svg>`,
       lock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="3"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
-      bell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
       card: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>`,
       fileText: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`,
       cookie: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><circle cx="8.5" cy="11.5" r="1" fill="currentColor"/><circle cx="11.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="13.5" r="1" fill="currentColor"/></svg>`,
@@ -142,11 +157,6 @@
       'Masajes': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/><path d="M12 17a3 3 0 0 0 3-3"/></svg>`,
       'Fisio': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`
     };
-
-    /** Valoración real; si el negocio aún no tiene reseñas se muestra "Nuevo". */
-    function ratingText(s) {
-      return s.reviewsCount > 0 ? `${esc(s.rating)} (${esc(s.reviewsCount)})` : 'Nuevo';
-    }
 
     function renderServiceArt(cat, size = 56) {
       const map = {
@@ -173,10 +183,9 @@
     const CATEGORIES = ['Peluquería', 'Estética', 'Barbería', 'Uñas', 'Masajes', 'Fisio'];
     const BARRIOS = ['Salamanca', 'Malasaña', 'Chamberí', 'Chueca', 'Retiro', 'La Latina'];
     const KEEP_SIGNED_KEY = 'gappy_keep_signed_in';
-    const COOKIE_PREFS_KEY = 'gappy_cookie_prefs';
     const MAX_LIVE_SLOTS = 120;
 
-    const SLOT_COLUMNS = 'id,business_id,cat,service,price,discount,final_price,duration_min,starts_at,capacity,spots_left,status,walk_meters,walk_mins,tags,stylist_name,stylist_role,stylist_note,includes,business:businesses(name,address,rating,reviews_count)';
+    const SLOT_COLUMNS = 'id,business_id,cat,service,price,discount,final_price,duration_min,starts_at,capacity,spots_left,status,tags,stylist_name,stylist_role,stylist_note,includes,business:businesses(name,address)';
 
     function readConfig() {
       const cfg = window.GAPPY_CONFIG || {};
@@ -261,18 +270,15 @@
       searchQuery: '',
       selectedCat: 'Todos',
       sortBy: 'soon',
-      maxWalkMins: 99,
       featuredIndex: 0,
       detailSlotId: null,
       detailSlide: 0,
-      cardReturnView: 'checkout',
       lastConfirmation: null,
-      radarDraft: null,
-      adminTab: 'clients',  // 'clients' | 'businesses' | 'bookings'
+      adminTab: 'clients',  // 'clients' | 'businesses' | 'bookings' | 'tickets'
       adminSearch: ''
     };
 
-    const ADMIN = { stats: null, clients: [], businesses: [], bookings: [], loading: false };
+    const ADMIN = { stats: null, clients: [], businesses: [], bookings: [], tickets: [], loading: false };
 
     const CACHE = {
       profile: null,
@@ -282,22 +288,9 @@
       bookings: [],         // reservas del cliente
       favorites: new Set(), // ids de huecos favoritos
       favoriteSlots: [],
-      cards: [],
       bizSlots: [],         // agenda del negocio
-      reviews: {},          // business_id -> reseñas
-      bizById: {}           // business_id -> {name,address,rating,reviews_count}
+      bizById: {}           // business_id -> {name,address}
     };
-
-    function loadCookiePrefs() {
-      try {
-        const p = JSON.parse(safeStorageGet(localStorage, COOKIE_PREFS_KEY) || 'null');
-        if (p && typeof p === 'object') {
-          return { essential: true, personalization: p.personalization !== false, analytics: p.analytics === true };
-        }
-      } catch (e) { /* ignorar */ }
-      return { essential: true, personalization: true, analytics: false };
-    }
-    let COOKIE_PREFS = loadCookiePrefs();
 
     /** Convierte una fila de `slots` al formato que usan las vistas. */
     function mapSlot(row) {
@@ -316,11 +309,7 @@
         capacity: row.capacity,
         spotsLeft: row.spots_left,
         st: row.status,
-        walkMeters: row.walk_meters,
-        walkMins: row.walk_mins,
         tags: row.tags || [],
-        rating: biz.reviews_count > 0 && biz.rating != null ? Number(biz.rating) : 0,
-        reviewsCount: biz.reviews_count || 0,
         biz: biz.name || 'Salón Gappy',
         address: biz.address || '',
         stylist: {
@@ -346,14 +335,6 @@
         phone: p.phone || '',
         neighborhood: p.neighborhood || 'Salamanca',
         address: b.address || '',
-        radarPhone: p.radar_phone || '',
-        radarCats: p.radar_cats || ['Peluquería'],
-        notifications: {
-          whatsappUrgent: !!p.notif_whatsapp_urgent,
-          reminder30: !!p.notif_reminder30,
-          barrioDigest: !!p.notif_barrio_digest
-        },
-        cards: CACHE.cards,
         favorites: [...CACHE.favorites],
         fiscalName: bill.fiscal_name || b.name || '',
         cif: bill.cif || '',
@@ -393,7 +374,7 @@
 
     async function fetchClientData() {
       const since = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
-      const [bk, fav, cards] = await Promise.all([
+      const [bk, fav] = await Promise.all([
         sb.from('bookings')
           .select(`id,pin,method,total,qty,status,slot:slots!inner(${SLOT_COLUMNS})`)
           .eq('client_id', STATE.user)
@@ -405,12 +386,10 @@
           .select(`slot_id,slot:slots(${SLOT_COLUMNS})`)
           .eq('user_id', STATE.user)
           .order('created_at', { ascending: false })
-          .limit(200),
-        sb.from('payment_cards').select('id,brand,last4,exp_month,exp_year').eq('user_id', STATE.user).order('created_at', { ascending: false })
+          .limit(200)
       ]);
       if (bk.error) throw bk.error;
       if (fav.error) throw fav.error;
-      if (cards.error) throw cards.error;
 
       CACHE.bookings = (bk.data || [])
         .filter(b => b.slot)
@@ -418,7 +397,6 @@
         .sort((a, b) => a.slot.t - b.slot.t);
       CACHE.favorites = new Set((fav.data || []).map(f => f.slot_id));
       CACHE.favoriteSlots = (fav.data || []).filter(f => f.slot).map(f => mapSlot(f.slot));
-      CACHE.cards = cards.data || [];
     }
 
     async function fetchBizSlots() {
@@ -435,20 +413,6 @@
       CACHE.bizSlots = (data || []).map(mapSlot);
     }
 
-    async function fetchReviews(bizId) {
-      if (!bizId || CACHE.reviews[bizId]) return;
-      CACHE.reviews[bizId] = [];
-      const { data, error } = await sb.from('reviews')
-        .select('author,rating,body')
-        .eq('business_id', bizId)
-        .order('created_at', { ascending: false })
-        .limit(5);
-      if (!error) {
-        CACHE.reviews[bizId] = (data || []).map(r => ({ author: r.author, rating: r.rating, text: r.body }));
-        if (STATE.view === 'detail') render();
-      }
-    }
-
     async function fetchAdmin() {
       ADMIN.loading = true;
       const tab = STATE.adminTab;
@@ -458,6 +422,7 @@
           rpc('admin_stats'),
           STATE.adminTab === 'clients' ? rpc('admin_list_clients', { p_search: q, p_limit: 100, p_offset: 0 })
             : STATE.adminTab === 'businesses' ? rpc('admin_list_businesses', { p_search: q, p_limit: 100, p_offset: 0 })
+            : STATE.adminTab === 'tickets' ? rpc('admin_list_tickets', { p_limit: 100 })
             : rpc('admin_recent_bookings', { p_limit: 100 })
         ]);
         ADMIN.stats = stats;
@@ -542,10 +507,6 @@
         list = list.filter(s => normalizeText(s.cat) === normCat);
       }
 
-      if (STATE.maxWalkMins < 99) {
-        list = list.filter(s => (s.walkMins || 10) <= STATE.maxWalkMins);
-      }
-
       if (queryTokens.length > 0) {
         list = list.filter(s => {
           const haystack = normalizeText([
@@ -562,8 +523,6 @@
         list.sort((a, b) => b.disc - a.disc);
       } else if (STATE.sortBy === 'price') {
         list.sort((a, b) => finalPrice(a) - finalPrice(b));
-      } else if (STATE.sortBy === 'rating') {
-        list.sort((a, b) => b.rating - a.rating);
       } else {
         list.sort((a, b) => a.t - b.t);
       }
@@ -779,15 +738,12 @@
                 <span class="drawer-item-left">${CAT_ICONS['Todos'].replace('24', '18').replace('24', '18')} <span>Inicio (Explorar huecos)</span></span>
               </button>
               <button type="button" class="drawer-item ${STATE.view === 'bookings' ? 'active' : ''}" data-action="drawerNav" data-arg="bookings">
-                <span class="drawer-item-left">${ICONS.bag} <span>Mis Citas y PIN</span></span>
+                <span class="drawer-item-left">${ICONS.bag} <span>Mis citas y PIN</span></span>
                 ${bookingsCount > 0 ? `<span style="background:${STATE.view === 'bookings' ? 'var(--mint)' : 'var(--coral)'}; color:${STATE.view === 'bookings' ? 'var(--navy)' : '#fff'}; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">${bookingsCount}</span>` : ''}
               </button>
               <button type="button" class="drawer-item ${STATE.view === 'favorites' ? 'active' : ''}" data-action="drawerNav" data-arg="favorites">
-                <span class="drawer-item-left">${ICONS.heart(false)} <span>Salones Favoritos</span></span>
+                <span class="drawer-item-left">${ICONS.heart(false)} <span>Favoritos</span></span>
                 ${favCount > 0 ? `<span style="font-size:11px; font-weight:800; opacity:0.85;">${favCount}</span>` : ''}
-              </button>
-              <button type="button" class="drawer-item ${STATE.view === 'radar' ? 'active' : ''}" data-action="drawerNav" data-arg="radar">
-                <span class="drawer-item-left">${ICONS.radar} <span>Radar WhatsApp</span></span>
               </button>
             `}
 
@@ -805,15 +761,11 @@
               <span class="drawer-item-left">${ICONS.lock} <span>Contraseña y seguridad</span></span>
               ${ICONS.chevronRight}
             </button>
-            <button type="button" class="drawer-item ${STATE.view === 'account_notifications' ? 'active' : ''}" data-action="drawerNav" data-arg="account_notifications">
-              <span class="drawer-item-left">${ICONS.bell} <span>Notificaciones</span></span>
-              ${ICONS.chevronRight}
-            </button>
-            ${isAdmin ? '' : `
+            ${isBiz ? `
             <button type="button" class="drawer-item ${STATE.view === 'account_payments' ? 'active' : ''}" data-action="drawerNav" data-arg="account_payments">
-              <span class="drawer-item-left">${ICONS.card} <span>${isBiz ? 'Cuenta de cobros y NIF' : 'Métodos de pago'}</span></span>
+              <span class="drawer-item-left">${ICONS.card} <span>Datos fiscales</span></span>
               ${ICONS.chevronRight}
-            </button>`}
+            </button>` : ''}
 
             <!-- 4. APARTADO 3 · AYUDA Y LEGAL -->
             <div class="drawer-section-label">Ayuda y Legal</div>
@@ -840,9 +792,6 @@
             <button type="button" class="drawer-item" data-action="logout" style="color:#D32F2F; margin-bottom:4px;">
               <span class="drawer-item-left">${ICONS.logout} <span>Cerrar sesión</span></span>
             </button>
-            <div style="text-align:center; font-size:11px; font-weight:700; color:var(--mute); padding-top:2px;">
-              Gappy · Edición Barrio v2.0
-            </div>
           </div>
         </aside>
       `;
@@ -854,10 +803,10 @@
     function viewConsumerHome() {
       const filteredSlots = getFilteredLiveSlots();
       const categories = ['Todos', 'Peluquería', 'Estética', 'Barbería', 'Uñas', 'Masajes', 'Fisio'];
-      const hasActiveFilters = STATE.sortBy !== 'soon' || STATE.maxWalkMins < 99;
+      const hasActiveFilters = STATE.sortBy !== 'soon';
 
       // Huecos Urgentes (próximas 2h = <= 120 min) dentro de los resultados filtrados
-      const urgentSlots = filteredSlots.filter(s => minsUntil(s.t) <= 120);
+      const urgentSlots = filteredSlots.filter(s => s.t - Date.now() <= 120 * 60000);
       const carouselSlots = urgentSlots.length ? urgentSlots : filteredSlots;
       if (STATE.featuredIndex >= carouselSlots.length) STATE.featuredIndex = 0;
 
@@ -880,14 +829,14 @@
               type="search"
               id="search-input"
               value="${esc(STATE.searchQuery)}"
-              placeholder="Busca servicio, salón o barrio..."
+              placeholder="Busca servicio o salón..."
               data-input="handleSearchInput"
-              aria-label="Buscar negocio, servicio o barrio sin importar tildes"
+              aria-label="Buscar por servicio o salón"
             >
             ${STATE.searchQuery ? `
               <button type="button" data-action="handleSearchInput" style="padding:4px 6px; color:var(--mute); font-weight:800;" aria-label="Limpiar búsqueda">×</button>
             ` : ''}
-            <button type="button" class="filter-trigger ${hasActiveFilters ? 'has-filters' : ''}" data-action="toggleFilterSheet" data-arg="true" aria-label="Ordenar y filtrar">
+            <button type="button" class="filter-trigger ${hasActiveFilters ? 'has-filters' : ''}" data-action="toggleFilterSheet" data-arg="true" aria-label="Ordenar huecos">
               ${ICONS.sliders}
             </button>
           </div>
@@ -915,7 +864,7 @@
 
           <!-- Carrusel horizontal: Huecos Urgentes (Próximas 2h) -->
           <div class="section-head">
-            <h2 class="section-title">Huecos Urgentes (Próximas 2h)</h2>
+            <h2 class="section-title">${urgentSlots.length ? 'Empiezan en menos de 2 h' : 'Próximos huecos'}</h2>
             <span class="section-sub">En vivo</span>
           </div>
 
@@ -931,7 +880,7 @@
                   >
                     <div class="slot-top-badges">
                       <span class="disc-pill">−${esc(s.disc)}%</span>
-                      <span class="time-pill">En ${minsUntil(s.t)} min</span>
+                      <span class="time-pill">${esc(untilLabel(s.t))}</span>
                     </div>
 
                     <div class="slot-visual">
@@ -939,12 +888,8 @@
                     </div>
 
                     <h3 class="slot-name">${esc(s.s)}</h3>
-                    <p class="slot-salon">${esc(s.biz)} · ${esc(s.walkMins)} min</p>
-
-                    <div class="slot-rating">
-                      ${ICONS.star}
-                      <span>${ratingText(s)}</span>
-                    </div>
+                    <p class="slot-salon">${esc(s.biz)}</p>
+                    <p class="slot-salon">${esc(whenLabel(s.t))} · ${esc(s.d)} min</p>
 
                     <div class="slot-bottom">
                       <div class="price-group tabular">
@@ -977,8 +922,8 @@
 
             <!-- Sección: Mejores ofertas de hoy -->
             <div class="section-head" style="margin-top:6px;">
-              <h2 class="section-title">Mejores ofertas de hoy</h2>
-              <span class="section-sub">Cerca de ti</span>
+              <h2 class="section-title">Mayor descuento primero</h2>
+              <span class="section-sub">${esc(plural(bestDeals.length, 'hueco', 'huecos'))}</span>
             </div>
 
             <div class="deals-list">
@@ -990,10 +935,9 @@
                   </div>
                   <div class="deal-row-body">
                     <h3 class="deal-row-title">${esc(s.s)}</h3>
-                    <div class="deal-row-biz">${esc(s.biz)} · Hoy ${esc(formatHour(s.t))}</div>
+                    <div class="deal-row-biz">${esc(s.biz)} · ${esc(whenLabel(s.t))}</div>
                     <div class="deal-row-meta">
-                      <span style="display:inline-flex; align-items:center; gap:3px; color:var(--mint-dark);">${ICONS.walk} ${esc(s.walkMeters)} m · ${esc(s.walkMins)} min</span>
-                      <span>· ★ ${ratingText(s)}</span>
+                      <span>${esc(s.d)} min · ${esc(plural(s.spotsLeft, 'plaza', 'plazas'))}</span>
                     </div>
                   </div>
                   <div class="deal-row-right tabular">
@@ -1007,10 +951,10 @@
             <div class="input-card" style="text-align:center; padding:34px 20px;">
               ${CACHE.slots.length === 0 ? `
                 <p style="font-weight:800; font-size:16px; color:var(--navy); margin-bottom:6px;">Todavía no hay huecos publicados</p>
-                <p style="font-size:13px; color:var(--mute);">Cuando un negocio de tu zona libere una cita aparecerá aquí al momento.</p>
+                <p style="font-size:13px; color:var(--mute);">Cuando un salón libere una cita aparecerá aquí al momento, sin recargar la página.</p>
               ` : `
                 <p style="font-weight:800; font-size:16px; color:var(--navy); margin-bottom:6px;">No encontramos huecos con esa búsqueda</p>
-                <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Prueba con otro negocio, servicio o amplía la distancia máxima.</p>
+                <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Prueba con otro servicio, otro salón u otra categoría.</p>
                 <button type="button" class="btn-pill navy" style="padding:13px 20px; font-size:13.5px;" data-action="resetFilters">Ver todos los huecos</button>
               `}
             </div>
@@ -1019,30 +963,20 @@
 
         <!-- Bottom Sheet de Filtros Rápidos -->
         <div class="drawer-backdrop ${STATE.filterOpen ? 'open' : ''}" data-action="toggleFilterSheet" data-arg="false"></div>
-        <div class="sheet-panel ${STATE.filterOpen ? 'open' : ''}" role="dialog" aria-label="Ordenar y filtrar">
+        <div class="sheet-panel ${STATE.filterOpen ? 'open' : ''}" role="dialog" aria-label="Ordenar huecos">
           <div style="width:40px; height:4px; border-radius:99px; background:var(--line); margin:0 auto 16px;"></div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
-            <h3 style="font-size:18px; font-weight:800; color:var(--navy);">Ordenar y filtrar</h3>
+            <h3 style="font-size:18px; font-weight:800; color:var(--navy);">Ordenar huecos</h3>
             <button type="button" data-action="resetFilters" style="font-size:13px; font-weight:800; color:var(--coral);">Restablecer</button>
           </div>
 
-          <p style="font-size:11.5px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.05em;">Ordenar por</p>
-          <div class="chip-group" style="margin-bottom:20px;">
+          <div class="chip-group" style="margin-bottom:24px;">
             <button type="button" class="filter-chip ${STATE.sortBy === 'soon' ? 'active' : ''}" data-action="setSort" data-arg="soon">Hora más cercana</button>
             <button type="button" class="filter-chip ${STATE.sortBy === 'discount' ? 'active' : ''}" data-action="setSort" data-arg="discount">Mayor descuento</button>
             <button type="button" class="filter-chip ${STATE.sortBy === 'price' ? 'active' : ''}" data-action="setSort" data-arg="price">Menor precio</button>
-            <button type="button" class="filter-chip ${STATE.sortBy === 'rating' ? 'active' : ''}" data-action="setSort" data-arg="rating">Mejor valorado</button>
           </div>
 
-          <p style="font-size:11.5px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.05em;">Distancia máxima a pie</p>
-          <div class="chip-group" style="margin-bottom:24px;">
-            <button type="button" class="filter-chip ${STATE.maxWalkMins === 99 ? 'active' : ''}" data-action="setWalk" data-arg="99">Toda la ciudad</button>
-            <button type="button" class="filter-chip ${STATE.maxWalkMins === 5 ? 'active' : ''}" data-action="setWalk" data-arg="5">&lt; 5 min (400 m)</button>
-            <button type="button" class="filter-chip ${STATE.maxWalkMins === 10 ? 'active' : ''}" data-action="setWalk" data-arg="10">&lt; 10 min (800 m)</button>
-            <button type="button" class="filter-chip ${STATE.maxWalkMins === 15 ? 'active' : ''}" data-action="setWalk" data-arg="15">&lt; 15 min (1,2 km)</button>
-          </div>
-
-          <button type="button" class="btn-pill navy" data-action="toggleFilterSheet" data-arg="false">Aplicar filtros</button>
+          <button type="button" class="btn-pill navy" data-action="toggleFilterSheet" data-arg="false">Ver huecos</button>
         </div>
       `;
     }
@@ -1056,17 +990,12 @@
         setTimeout(() => navTo('home'), 0);
         return '';
       }
-      fetchReviews(s.bizId);
       const fav = isFavorite(s.id);
       const bookingsCount = getUserBookings().length;
       const priceFinal = finalPrice(s);
       const otherLive = CACHE.slots.filter(x => x.id !== s.id && x.st === 'live' && x.spotsLeft > 0 && x.t > Date.now());
-      const st = s.stylist || {
-        name: 'Equipo del Salón',
-        role: 'Especialista',
-        note: '',
-        includes: []
-      };
+      const st = s.stylist || { name: 'Equipo del Salón', note: '', includes: [] };
+      const hasStylist = st.name && st.name !== 'Equipo del Salón';
 
       let slideHtml = '';
       if (STATE.detailSlide === 0) {
@@ -1074,7 +1003,7 @@
           <div style="text-align:center;">
             <div style="display:inline-flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; justify-content:center;">
               <span class="disc-pill">−${esc(s.disc)}% AHORRO</span>
-              <span class="time-pill">Hoy ${esc(formatHour(s.t))} · En ${minsUntil(s.t)} min</span>
+              <span class="time-pill">${esc(whenLabel(s.t))} · ${esc(untilLabel(s.t))}</span>
             </div>
             <div style="margin:6px auto;">${renderServiceArt(s.cat, 102)}</div>
             <div class="tabular" style="display:flex; justify-content:center; align-items:baseline; gap:8px; margin-top:4px;">
@@ -1083,7 +1012,7 @@
             </div>
           </div>
         `;
-      } else if (STATE.detailSlide === 1) {
+      } else {
         slideHtml = `
           <div style="width:100%;">
             <div style="font-size:12.5px; font-weight:800; color:var(--navy); margin-bottom:10px;">Qué incluye este turno:</div>
@@ -1095,24 +1024,6 @@
                 </div>
               `).join('')}
             </div>
-          </div>
-        `;
-      } else {
-        const cachedRevs = CACHE.reviews[s.bizId] || [];
-        const revs = cachedRevs;
-        slideHtml = `
-          <div style="width:100%; display:flex; flex-direction:column; gap:9px;">
-            <div style="font-size:12px; font-weight:800; color:var(--navy);">Reseñas (${esc(revs.length)})</div>
-            ${revs.length ? '' : '<p style="font-size:12.5px; color:var(--mute);">Este negocio todavía no tiene reseñas.</p>'}
-            ${revs.map(r => `
-              <div style="background:var(--card-soft); padding:10px 12px; border-radius:14px;">
-                <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:800; margin-bottom:3px;">
-                  <span>${esc(r.author)}</span>
-                  <span style="color:var(--gold);">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)))}</span>
-                </div>
-                <p style="font-size:12px; color:var(--ink-soft); line-height:1.35;">“${esc(r.text)}”</p>
-              </div>
-            `).join('')}
           </div>
         `;
       }
@@ -1140,7 +1051,6 @@
             <div class="dots-row" role="tablist">
               <button type="button" class="dot ${STATE.detailSlide === 0 ? 'active' : ''}" data-action="setDetailSlide" data-arg="0" aria-label="Precio y hora"></button>
               <button type="button" class="dot ${STATE.detailSlide === 1 ? 'active' : ''}" data-action="setDetailSlide" data-arg="1" aria-label="Servicios incluidos"></button>
-              <button type="button" class="dot ${STATE.detailSlide === 2 ? 'active' : ''}" data-action="setDetailSlide" data-arg="2" aria-label="Opiniones"></button>
             </div>
           </div>
 
@@ -1162,21 +1072,15 @@
             <span>${esc(s.biz)} · ${esc(s.address)}</span>
           </div>
 
-          <div style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700;">
-            ${ICONS.star}
-            <span>${s.reviewsCount > 0 ? `${esc(s.rating)}` : 'Nuevo en Gappy'}</span>
-            ${s.reviewsCount > 0 ? `<span style="color:var(--mute); font-weight:500;">(${esc(s.reviewsCount)} reseñas)</span>` : ''}
-          </div>
-
-          <!-- Píldoras de información clave: Duración, Distancia, Cancelación gratis -->
+          <!-- Píldoras de información clave: duración, plazas y cancelación -->
           <div class="pills-strip">
             <div class="info-chip">
               ${ICONS.clock}
               <span>Duración: ${esc(s.d)} min</span>
             </div>
             <div class="info-chip">
-              ${ICONS.walk}
-              <span>Distancia: ${esc(s.walkMeters)} m · ${esc(s.walkMins)} min</span>
+              ${ICONS.user}
+              <span>${esc(plural(s.spotsLeft, 'plaza libre', 'plazas libres'))}</span>
             </div>
             <div class="info-chip">
               ${ICONS.shield}
@@ -1184,31 +1088,30 @@
             </div>
           </div>
 
-          <!-- Nota humana del profesional que atiende -->
-          <div class="human-note-card">
+          <!-- Profesional que atiende (solo si el salón lo ha indicado) -->
+          ${hasStylist ? `<div class="human-note-card">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
               <div class="avatar-pill" style="width:36px; height:36px; font-size:12px;">
                 ${esc(st.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase())}
               </div>
               <div>
                 <div style="font-size:13px; font-weight:800; color:var(--navy);">Te atiende ${esc(st.name)}</div>
-                <div style="font-size:11.5px; color:var(--mint-dark); font-weight:700;">${esc(st.role)}</div>
               </div>
             </div>
             ${st.note ? `<p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45; font-style:italic;">“${esc(st.note)}”</p>` : ''}
-          </div>
+          </div>` : ''}
 
           <!-- También libre hoy -->
           ${otherLive.length ? `
             <div class="section-head">
-              <h2 class="section-title" style="font-size:15px;">También libre hoy</h2>
+              <h2 class="section-title" style="font-size:15px;">Otros huecos libres</h2>
             </div>
             <div class="also-free-row">
               ${otherLive.map(other => `
                 <article class="mini-deal-card" data-action="openSlotDetail" data-arg="${other.id}">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span class="disc-pill" style="font-size:10px; padding:3px 7px;">−${esc(other.disc)}%</span>
-                    <span style="font-size:11px; font-weight:700; color:var(--mute);">${esc(formatHour(other.t))}</span>
+                    <span style="font-size:11px; font-weight:700; color:var(--mute);">${esc(whenLabel(other.t))}</span>
                   </div>
                   <div style="font-size:12.5px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:2px;">${esc(other.s)}</div>
                   <div style="font-size:11px; color:var(--mute); margin-bottom:6px;">${esc(other.biz)}</div>
@@ -1238,9 +1141,6 @@
         setTimeout(() => { toast('Este hueco ya no está disponible'); navTo('home'); }, 0);
         return '';
       }
-      const u = currentUser();
-      const savedCard = (u.cards || [])[0];
-      const savedLabel = savedCard ? `${savedCard.brand} •••• ${savedCard.last4}` : '';
       const priceFinal = finalPrice(s);
       const savedAmount = s.p - priceFinal;
 
@@ -1260,7 +1160,7 @@
             </div>
             <div style="flex:1; min-width:0;">
               <h2 style="font-size:15.5px; font-weight:800; color:var(--navy); margin-bottom:2px;">${esc(s.s)}</h2>
-              <p style="font-size:12.5px; color:var(--ink-soft); font-weight:600;">${esc(s.biz)} · Hoy ${esc(formatHour(s.t))}</p>
+              <p style="font-size:12.5px; color:var(--ink-soft); font-weight:600;">${esc(s.biz)} · ${esc(whenLabel(s.t))}</p>
               <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:8px;">
                 <span style="font-size:12px; font-weight:800; color:var(--mint-dark);">Ahorras ${eur(savedAmount)} (−${esc(s.disc)}%)</span>
                 <span class="tabular" style="font-size:21px; font-weight:800; color:var(--navy);">${eur(priceFinal)}</span>
@@ -1268,77 +1168,17 @@
             </div>
           </div>
 
-          <p style="font-size:11.5px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.05em; margin:18px 0 12px;">Elige método de pago</p>
-
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <button type="button" class="btn-pill apple" data-action="completeBooking" data-arg="apple_pay">
-               Pagar con Apple Pay
-            </button>
-
-            ${savedCard ? `
-              <button type="button" class="btn-pill navy" data-action="completeBooking" data-arg="card:${esc(savedCard.id)}">
-                Pagar con tarjeta ${esc(savedLabel)}
-              </button>
-            ` : ''}
-
-            <button type="button" class="btn-pill secondary" data-action="openCardForm" data-arg="checkout">
-              ${savedCard ? '+ Añadir otra tarjeta' : '+ Pagar con tarjeta de crédito / débito'}
-            </button>
-          </div>
-
-          <!-- Compromiso anti no-show para pago en el salón -->
-          <div class="input-card" style="margin-top:18px; border-left:4px solid var(--coral);">
-            <button type="button" data-action="completeBooking" data-arg="salon" style="width:100%; text-align:left; font-weight:800; font-size:14.5px; color:var(--navy); display:flex; justify-content:space-between; align-items:center;">
-              <span>Pagar en el salón al llegar</span>
-              <span style="color:var(--coral); font-size:18px;">→</span>
-            </button>
-            <p style="font-size:12px; color:var(--ink-soft); margin-top:6px; line-height:1.45;">
-              <strong>Compromiso anti no-show:</strong> El negocio bloquea esta silla solo para ti. Puedes cancelar gratis hasta 30 min antes; si no asistes sin avisar, se suspenderá tu acceso a ofertas de última hora en Gappy.
+          <div class="input-card" style="margin-top:6px;">
+            <h2 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:6px;">Pagas en el salón</h2>
+            <p style="font-size:13px; color:var(--ink-soft); line-height:1.5;">
+              Reservar no cuesta nada. Al llegar, di tu código PIN en recepción y paga ${eur(priceFinal)} allí.
+              Si no puedes ir, libera la cita desde «Mis citas» hasta 30 minutos antes.
             </p>
           </div>
-        </div>
-      `;
-    }
 
-    function viewCardForm() {
-      const isCheckout = STATE.cardReturnView === 'checkout';
-      return `
-        <div class="scroll-area fade-in">
-          <header class="topbar">
-            <button type="button" class="icon-btn" data-action="navTo" data-arg="${STATE.cardReturnView}" aria-label="Cancelar">
-              ${ICONS.back}
-            </button>
-            <span style="font-weight:800; font-size:16px; color:var(--navy);">Nueva tarjeta</span>
-            <div style="width:40px;"></div>
-          </header>
-
-          <div class="input-card" style="background:var(--coral-soft); box-shadow:none; font-size:12px; color:var(--ink); line-height:1.45;">
-            <strong>Modo demostración:</strong> no se realiza ningún cobro. El número completo y el CVC no salen de tu dispositivo; solo se guardan la marca y los 4 últimos dígitos. Para cobros reales integra una pasarela PCI-DSS (p. ej. Stripe Elements).
-          </div>
-
-          <form class="input-card" data-submit="handleCardSubmit" autocomplete="off">
-            <div class="field">
-              <label for="card-num">Número de tarjeta</label>
-               <input type="text" id="card-num" inputmode="numeric" maxlength="23" autocomplete="cc-number" placeholder="4242 4242 4242 4242" data-input="formatCardNum" required>
-            </div>
-            <div class="form-grid-2">
-              <div class="field">
-                <label for="card-exp">Caducidad</label>
-                <input type="text" id="card-exp" inputmode="numeric" maxlength="5" autocomplete="cc-exp" placeholder="MM/AA" data-input="formatCardExp" required>
-              </div>
-              <div class="field">
-                <label for="card-cvc">CVC</label>
-                <input type="password" id="card-cvc" inputmode="numeric" maxlength="4" autocomplete="cc-csc" placeholder="123" required>
-              </div>
-            </div>
-            <div class="field">
-              <label for="card-holder">Titular</label>
-              <input type="text" id="card-holder" autocomplete="cc-name" placeholder="Nombre y apellidos" required>
-            </div>
-            <button type="submit" class="btn-pill" style="margin-top:8px;">
-              ${isCheckout ? 'Pagar y bloquear hueco' : 'Guardar tarjeta'}
-            </button>
-          </form>
+          <button type="button" class="btn-pill" data-action="completeBooking" data-arg="salon">
+            Confirmar reserva · ${eur(priceFinal)}
+          </button>
         </div>
       `;
     }
@@ -1388,11 +1228,12 @@
 
           ${list.length ? list.map(booking => {
             const slot = booking.slot;
+            const started = slot.t <= Date.now();
             const canRelease = (slot.t - Date.now()) > 30 * 60000;
             return `
               <div class="input-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                  <span style="background:var(--mint-soft); color:var(--mint-dark); font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:999px;">Hoy · ${esc(formatHour(slot.t))}</span>
+                  <span style="background:var(--mint-soft); color:var(--mint-dark); font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:999px;">${esc(whenLabel(slot.t))}</span>
                   <span class="tabular" style="font-weight:800; font-size:14px; color:var(--navy); background:var(--card-soft); padding:4px 10px; border-radius:10px;">PIN #${esc(booking.pin)}</span>
                 </div>
                 <h3 style="font-size:16px; font-weight:800; color:var(--navy); margin-bottom:3px;">${esc(slot.s)}</h3>
@@ -1401,14 +1242,14 @@
                   <span style="font-size:12.5px; font-weight:700; color:var(--ink);">${esc(booking.method)} · ${eur(booking.total)}</span>
                   ${canRelease ? `
                     <button type="button" data-action="releaseUserBooking" data-arg="${esc(booking.id)}" style="font-size:12px; font-weight:800; color:var(--coral);">Liberar turno</button>
-                  ` : `<span style="font-size:11px; color:var(--mute);">Menos de 30 min</span>`}
+                  ` : `<span style="font-size:11px; color:var(--mute);">${started ? 'En curso' : 'Ya no se puede liberar'}</span>`}
                 </div>
               </div>
             `;
           }).join('') : `
             <div class="input-card" style="text-align:center; padding:34px 20px;">
               <p style="font-weight:800; color:var(--navy); margin-bottom:6px;">No tienes citas activas ahora mismo</p>
-              <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Explora los huecos libres de última hora en tu barrio.</p>
+              <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Cuando reserves un hueco verás aquí la hora y tu código PIN.</p>
               <button type="button" class="btn-pill navy" data-action="navTo" data-arg="home">Explorar huecos</button>
             </div>
           `}
@@ -1423,98 +1264,32 @@
           ${renderConsumerTopbar()}
           <h1 class="hero-title" style="font-size:24px;">Favoritos <strong>guardados</strong></h1>
 
-          ${favSlots.length ? favSlots.map(s => `
-            <div class="input-card" style="display:flex; align-items:center; gap:12px; cursor:pointer;" data-action="openSlotDetail" data-arg="${s.id}">
+          ${favSlots.length ? favSlots.map(s => {
+            const available = s.st === 'live' && s.spotsLeft > 0 && s.t > Date.now();
+            return `
+            <div class="input-card" style="display:flex; align-items:center; gap:12px; ${available ? 'cursor:pointer;' : 'opacity:0.6;'}" ${available ? `data-action="openSlotDetail" data-arg="${s.id}"` : ''}>
               <div style="width:56px; height:56px; border-radius:16px; background:#E7F6F3; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 ${renderServiceArt(s.cat, 40)}
               </div>
               <div style="flex:1; min-width:0;">
                 <h3 style="font-size:14.5px; font-weight:800; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(s.s)}</h3>
-                <p style="font-size:12px; color:var(--ink-soft); font-weight:600;">${esc(s.biz)} · −${esc(s.disc)}%</p>
-                <span class="tabular" style="font-weight:800; font-size:14.5px; color:var(--coral);">${eur(finalPrice(s))}</span>
+                <p style="font-size:12px; color:var(--ink-soft); font-weight:600;">${esc(s.biz)} · ${esc(whenLabel(s.t))}</p>
+                ${available
+                  ? `<span class="tabular" style="font-weight:800; font-size:14.5px; color:var(--coral);">${eur(finalPrice(s))}</span>`
+                  : '<span style="font-size:12px; font-weight:700; color:var(--mute);">Ya no está disponible</span>'}
               </div>
               <button type="button" class="mini-icon-btn fav-on" data-action="toggleFavorite" data-arg="${s.id}" aria-label="Quitar de favoritos">
                 ${ICONS.heart(true)}
               </button>
             </div>
-          `).join('') : `
+          `;
+          }).join('') : `
             <div class="input-card" style="text-align:center; padding:34px 20px;">
               <p style="font-weight:800; color:var(--navy); margin-bottom:6px;">Aún no tienes favoritos guardados</p>
               <p style="font-size:13px; color:var(--mute); margin-bottom:18px;">Pulsa el corazón en cualquier servicio para tenerlo siempre a mano.</p>
               <button type="button" class="btn-pill navy" data-action="navTo" data-arg="home">Ver huecos de hoy</button>
             </div>
           `}
-        </div>
-      `;
-    }
-
-    function viewRadar() {
-      const u = currentUser();
-      const allCats = CATEGORIES;
-      const selected = STATE.radarDraft || u.radarCats || ['Peluquería'];
-
-      return `
-        <div class="scroll-area fade-in">
-          ${renderConsumerTopbar()}
-          <h1 class="hero-title" style="font-size:24px;">Radar <strong>WhatsApp</strong></h1>
-          <p style="font-size:13.5px; color:var(--ink-soft); margin-bottom:18px; line-height:1.45;">
-            Activa alertas instantáneas en tu WhatsApp cuando un salón o clínica de tu zona publique una cancelación de última hora.
-          </p>
-
-          <form class="input-card" data-submit="saveRadar">
-            <div class="field">
-              <label for="radar-tel">Tu número de WhatsApp</label>
-              <input type="tel" id="radar-tel" maxlength="20" autocomplete="tel" value="${esc(u.radarPhone || '')}" placeholder="600 123 456" required>
-            </div>
-
-            <div class="field">
-              <label>Categorías que te interesan</label>
-              <div class="chip-group">
-                ${allCats.map(cat => `
-                  <button type="button" class="filter-chip ${selected.includes(cat) ? 'active' : ''}" data-action="toggleRadarCat" data-arg="${esc(cat)}">
-                    ${cat}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-
-            <button type="submit" class="btn-pill navy" style="margin-top:8px;">
-              ${u.radarPhone ? 'Actualizar alerta WhatsApp' : 'Activar Radar WhatsApp'}
-            </button>
-          </form>
-
-          ${u.radarPhone ? `
-            <div class="input-card" style="background:var(--mint-soft); box-shadow:none; border:1px solid rgba(0,216,182,0.3);">
-              <div style="font-weight:800; font-size:13.5px; color:var(--navy); margin-bottom:3px;">● Radar activo en ${esc(u.radarPhone)}</div>
-              <p style="font-size:12px; color:var(--ink-soft);">Te avisaremos al instante en cuanto quede libre un hueco de ${esc(selected.join(', '))}.</p>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }
-
-    function viewHowItWorks() {
-      const steps = [
-        { n: '01', title: 'Caza huecos reales cerca de ti', desc: 'Cuando alguien cancela su cita a última hora, el negocio publica ese turno en Gappy con descuentos directos del 20% al 40%.' },
-        { n: '02', title: 'Bloquéalo en 15 segundos', desc: 'Sin llamadas ni esperas. Reserva con Apple Pay, tarjeta o pago en el local y obtén tu código PIN de recepción.' },
-        { n: '03', title: 'Llega y disfruta al precio cerrado', desc: 'Acércate caminando al salón a la hora indicada, muestra tu código PIN y disfruta del servicio sin sorpresas.' }
-      ];
-      return `
-        <div class="scroll-area fade-in">
-          ${renderConsumerTopbar()}
-          <h1 class="hero-title" style="font-size:24px;">Cómo funciona <strong>Gappy</strong></h1>
-          ${steps.map(st => `
-            <div class="input-card" style="display:flex; gap:14px; align-items:flex-start;">
-              <div style="width:36px; height:36px; border-radius:12px; background:var(--navy); color:var(--mint); font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                ${st.n}
-              </div>
-              <div>
-                <h3 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:4px;">${st.title}</h3>
-                <p style="font-size:13px; color:var(--ink-soft); line-height:1.45;">${st.desc}</p>
-              </div>
-            </div>
-          `).join('')}
-          <button type="button" class="btn-pill navy" style="margin-top:8px;" data-action="navTo" data-arg="home">Explorar huecos de hoy</button>
         </div>
       `;
     }
@@ -1543,7 +1318,6 @@
       const u = currentUser();
       const isBiz = STATE.role === 'biz';
       const initials = u.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-      const barrios = ['Salamanca', 'Malasaña', 'Chamberí', 'Chueca', 'Retiro', 'La Latina'];
 
       return `
         <div class="scroll-area fade-in">
@@ -1571,14 +1345,14 @@
               <input type="tel" id="prof-phone" maxlength="20" autocomplete="tel" value="${esc(u.phone || '')}" placeholder="600 123 456" required>
             </div>
 
-            <div class="field">
-              <label for="prof-hood">${isBiz ? 'Barrio del establecimiento' : 'Barrio o zona favorita'}</label>
-              <select id="prof-hood">
-                ${barrios.map(b => `<option value="${esc(b)}" ${u.neighborhood === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
-              </select>
-            </div>
-
             ${isBiz ? `
+              <div class="field">
+                <label for="prof-hood">Barrio del establecimiento</label>
+                <select id="prof-hood">
+                  ${BARRIOS.map(b => `<option value="${esc(b)}" ${u.neighborhood === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+                </select>
+              </div>
+
               <div class="field">
                 <label for="prof-address">Dirección completa</label>
                 <input type="text" id="prof-address" maxlength="140" value="${esc(u.address || '')}" required>
@@ -1674,68 +1448,15 @@
       `;
     }
 
-    function viewAccountNotifications() {
-      const u = currentUser();
-      const n = u.notifications || { whatsappUrgent: true, reminder30: true, barrioDigest: false };
-      const isBiz = STATE.role === 'biz';
-
-      return `
-        <div class="scroll-area fade-in">
-          ${renderSubpageTopbar('Notificaciones')}
-
-          <div class="input-card">
-            <div class="switch-row">
-              <div>
-                <div style="font-size:14px; font-weight:800; color:var(--navy);">${isBiz ? 'Avisos instantáneos de reserva' : 'Avisos urgentes por WhatsApp'}</div>
-                <div style="font-size:12px; color:var(--ink-soft); margin-top:2px;">
-                  ${isBiz
-                    ? 'Recibe un WhatsApp al segundo cuando un vecino bloquee uno de tus huecos.'
-                    : 'Entérate al momento cuando un salón cercano publique una cancelación.'}
-                </div>
-              </div>
-              <button type="button" role="switch" aria-checked="${n.whatsappUrgent}" class="toggle-switch ${n.whatsappUrgent ? 'on' : ''}" data-action="toggleNotifPref" data-arg="whatsappUrgent" aria-label="Avisos urgentes por WhatsApp"></button>
-            </div>
-
-            <div class="switch-row">
-              <div>
-                <div style="font-size:14px; font-weight:800; color:var(--navy);">Recordatorios 30 min antes</div>
-                <div style="font-size:12px; color:var(--ink-soft); margin-top:2px;">
-                  ${isBiz
-                    ? 'Aviso previo con el nombre y código PIN del cliente que está por llegar.'
-                    : 'Te recordamos tu cita y el código PIN 30 minutos antes de empezar.'}
-                </div>
-              </div>
-              <button type="button" role="switch" aria-checked="${n.reminder30}" class="toggle-switch ${n.reminder30 ? 'on' : ''}" data-action="toggleNotifPref" data-arg="reminder30" aria-label="Recordatorios 30 minutos antes"></button>
-            </div>
-
-            <div class="switch-row">
-              <div>
-                <div style="font-size:14px; font-weight:800; color:var(--navy);">Resumen de descuentos del barrio</div>
-                <div style="font-size:12px; color:var(--ink-soft); margin-top:2px;">
-                  ${isBiz
-                    ? 'Informe semanal con los ingresos rescatados y franjas con más demanda.'
-                    : 'Selección diaria a mediodía con las mejores ofertas cerca de tu zona.'}
-                </div>
-              </div>
-              <button type="button" role="switch" aria-checked="${n.barrioDigest}" class="toggle-switch ${n.barrioDigest ? 'on' : ''}" data-action="toggleNotifPref" data-arg="barrioDigest" aria-label="Resumen de descuentos del barrio"></button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
     function viewAccountPayments() {
       const u = currentUser();
-      const isBiz = STATE.role === 'biz';
-
-      if (isBiz) {
-        return `
+      return `
           <div class="scroll-area fade-in">
-            ${renderSubpageTopbar('Cobros y datos fiscales')}
+            ${renderSubpageTopbar('Datos fiscales')}
 
             <form class="input-card" data-submit="saveBizBank">
               <p style="font-size:12.5px; color:var(--ink-soft); margin-bottom:14px; line-height:1.45;">
-                Las reservas pagadas desde Gappy se liquidan automáticamente cada 48h en tu cuenta bancaria sin comisiones ocultas.
+                Tus clientes te pagan directamente en el salón. Estos datos solo los ve el equipo de Gappy y se usan para facturarte el servicio.
               </p>
 
               <div class="field">
@@ -1749,50 +1470,14 @@
               </div>
 
               <div class="field">
-                <label for="biz-iban">Cuenta IBAN de liquidación</label>
+                <label for="biz-iban">Cuenta IBAN</label>
                 <input type="text" id="biz-iban" value="${esc(u.iban || '')}" placeholder="ES00 0000 0000 0000 0000 0000" required>
               </div>
 
-              <button type="submit" class="btn-pill navy" style="margin-top:6px;">Guardar datos de cobro</button>
+              <button type="submit" class="btn-pill navy" style="margin-top:6px;">Guardar datos fiscales</button>
             </form>
           </div>
         `;
-      }
-
-      const cards = u.cards || [];
-      return `
-        <div class="scroll-area fade-in">
-          ${renderSubpageTopbar('Métodos de pago')}
-
-          <div class="input-card">
-            <h2 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:12px;">Tus tarjetas guardadas</h2>
-
-            ${cards.length ? cards.map((c, idx) => `
-              <div style="display:flex; justify-content:space-between; align-items:center; padding:12px; background:var(--card-soft); border-radius:14px; margin-bottom:8px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span style="width:36px; height:26px; border-radius:7px; background:var(--navy); color:var(--mint); font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center;">${esc(c.brand === 'MASTERCARD' ? 'MC' : c.brand)}</span>
-                  <div>
-                    <div style="font-weight:800; font-size:14px; color:var(--navy);">•••• ${esc(c.last4)} <span style="font-size:11px; color:var(--mute); font-weight:700;">${esc(String(c.exp_month).padStart(2, '0'))}/${esc(String(c.exp_year).slice(-2))}</span></div>
-                    <div style="font-size:11px; color:var(--mint-dark); font-weight:700;">${idx === 0 ? 'Predeterminada · Pago en 1 toque' : 'Tarjeta secundaria'}</div>
-                  </div>
-                </div>
-                <button type="button" data-action="removeUserCard" data-arg="${esc(c.id)}" style="font-size:12px; font-weight:800; color:#D32F2F; padding:6px 8px;">Quitar</button>
-              </div>
-            `).join('') : `
-              <p style="font-size:13px; color:var(--mute); padding:8px 0;">Aún no tienes tarjetas guardadas. Añade una para reservar huecos urgentes en segundos.</p>
-            `}
-
-            <button type="button" class="btn-pill navy" style="margin-top:10px;" data-action="openCardForm" data-arg="account_payments">
-              + Añadir nueva tarjeta
-            </button>
-          </div>
-
-          <div class="legal-section">
-            <h2>Pagos protegidos y Apple Pay</h2>
-            <p>También puedes pagar con <strong>Apple Pay</strong> o directamente en el salón al llegar. Gappy nunca almacena el código CVV ni los dígitos completos de tu tarjeta: solo la marca y los 4 últimos dígitos.</p>
-          </div>
-        </div>
-      `;
     }
 
     /* ==========================================================================
@@ -1801,20 +1486,20 @@
     function viewLegalHelp() {
       const faqs = [
         {
-          q: '¿Por qué los precios tienen hasta un 40% de descuento?',
-          a: 'Cuando un cliente cancela a última hora, esa silla o cabina quedaría vacía. Los salones asociados a Gappy prefieren ofrecer ese turno con un descuento real a un vecino que pueda acercarse en las próximas horas.'
+          q: '¿Por qué hay descuento?',
+          a: 'Cuando alguien cancela a última hora, esa silla o cabina se quedaría vacía. El salón prefiere ofrecer ese turno más barato a quien pueda ir en las próximas horas.'
         },
         {
           q: '¿Cómo uso mi código PIN al llegar al salón?',
-          a: 'Al bloquear un hueco recibes un PIN numérico de 4 cifras (disponible siempre en "Mis Citas y PIN"). Solo tienes que decirlo en recepción al entrar para validar tu turno al precio cerrado.'
+          a: 'Al reservar recibes un PIN de 4 cifras, que siempre tienes en «Mis citas». Dilo en recepción al llegar y paga allí el precio de Gappy.'
         },
         {
           q: '¿Hasta cuándo puedo cancelar gratis si me surge un imprevisto?',
-          a: 'Puedes liberar tu turno sin coste hasta 30 minutos antes de la hora de inicio desde "Mis Citas y PIN". Así el hueco vuelve automáticamente al escaparate para que otro vecino pueda aprovecharlo.'
+          a: 'Puedes liberar tu cita sin coste hasta 30 minutos antes desde «Mis citas». El hueco vuelve a publicarse para que otra persona pueda aprovecharlo.'
         },
         {
-          q: '¿Qué ocurre si reservo con pago en el salón y no acudo?',
-          a: 'El negocio bloquea esa hora exclusivamente para ti. Si no asistes sin haber liberado el turno con al menos 30 minutos de antelación, tu cuenta quedará suspendida temporalmente para proteger a los salones del barrio.'
+          q: '¿Y si me surge algo a menos de 30 minutos?',
+          a: 'Ya no podrás liberarla desde la app. Llama directamente al salón para avisar: ese hueco está reservado solo para ti.'
         }
       ];
 
@@ -1836,12 +1521,12 @@
 
           <form class="input-card" style="margin-top:16px;" data-submit="sendSupportTicket">
             <h2 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:4px;">Escríbenos directamente</h2>
-            <p style="font-size:12.5px; color:var(--ink-soft); margin-bottom:12px;">Respondemos desde Madrid en menos de 15 minutos en horario de apertura de salones.</p>
+            <p style="font-size:12.5px; color:var(--ink-soft); margin-bottom:12px;">Te responderemos por email a ${esc(STATE.email)}.</p>
             <div class="field">
               <label for="sup-msg">Cuéntanos qué necesitas</label>
               <textarea id="sup-msg" rows="3" maxlength="2000" placeholder="Ej. Tengo una duda con mi reserva de hoy..." required></textarea>
             </div>
-            <button type="submit" class="btn-pill navy">Enviar consulta al equipo Gappy</button>
+            <button type="submit" class="btn-pill navy">Enviar mensaje</button>
           </form>
         </div>
       `;
@@ -1853,23 +1538,23 @@
           ${renderSubpageTopbar('Política de privacidad')}
 
           <div class="legal-section">
-            <h2>1. Responsable del tratamiento</h2>
-            <p><strong>Gappy Local S.L.</strong>, con domicilio en Madrid (España) y correo de contacto <strong>privacidad@gappy.es</strong>, es responsable del tratamiento de los datos personales que nos facilitas al crear tu cuenta o reservar citas de última hora.</p>
+            <h2>1. Quién trata tus datos</h2>
+            <p>El titular de Gappy trata los datos que nos das al crear tu cuenta y al reservar. Para cualquier duda o para ejercer tus derechos, escríbenos desde el Centro de ayuda.</p>
           </div>
 
           <div class="legal-section">
-            <h2>2. Uso de tus datos y alertas WhatsApp</h2>
+            <h2>2. Para qué usamos tus datos</h2>
             <p>Tratamos únicamente los datos imprescindibles para gestionar tus reservas:</p>
             <ul>
-              <li><strong>Nombre y correo electrónico:</strong> identificación de cuenta, envío de justificantes y código PIN de recepción.</li>
-              <li><strong>Teléfono móvil:</strong> envío de recordatorios 30 minutos antes de tu cita y alertas del Radar WhatsApp solo si las has activado expresamente.</li>
-              <li><strong>Barrio favorito:</strong> mostrarte primero los salones y clínicas a pocos minutos a pie de ti.</li>
+              <li><strong>Nombre y correo electrónico:</strong> identificar tu cuenta y que el salón sepa a nombre de quién está la reserva.</li>
+              <li><strong>Teléfono:</strong> poder contactarte si hay un problema con una reserva.</li>
+              <li><strong>Reservas y favoritos:</strong> mostrarte tus citas, tu código PIN y los huecos que has guardado.</li>
             </ul>
           </div>
 
           <div class="legal-section">
-            <h2>3. Seguridad en los pagos</h2>
-            <p>Los pagos con tarjeta o Apple Pay se procesan mediante pasarelas certificadas PCI-DSS. Gappy nunca almacena el código CVV ni los dígitos completos de tu tarjeta: solo la marca y los 4 últimos dígitos.</p>
+            <h2>3. Pagos</h2>
+            <p>Gappy no cobra ni guarda datos de tarjetas: pagas directamente en el salón.</p>
           </div>
 
           <div class="legal-section">
@@ -1902,10 +1587,10 @@
           </div>
 
           <div class="legal-section">
-            <h2>3. Cancelación gratuita y compromiso anti no-show</h2>
+            <h2>3. Cancelación gratuita</h2>
             <ul>
               <li>Puedes liberar cualquier cita sin coste hasta <strong>30 minutos antes</strong> del inicio.</li>
-              <li>Si acumulas inasistencias injustificadas sin avisar, Gappy restringirá el acceso a ofertas de última hora para proteger la agenda de los negocios locales.</li>
+              <li>Si no puedes ir y faltan menos de 30 minutos, avisa directamente al salón.</li>
             </ul>
           </div>
 
@@ -1918,49 +1603,19 @@
     }
 
     function viewLegalCookies() {
-      const c = COOKIE_PREFS;
       return `
         <div class="scroll-area fade-in">
           ${renderSubpageTopbar('Cookies y datos locales')}
 
           <div class="legal-section">
             <h2>Cómo usamos el almacenamiento local</h2>
-            <p>Gappy guarda en el almacenamiento local del navegador únicamente el token de tu sesión (para no pedirte la contraseña cada vez) y estas preferencias. Tus reservas, favoritos y datos de cuenta se guardan cifrados en tránsito en nuestros servidores. No usamos rastreadores publicitarios de terceros.</p>
+            <p>Gappy no usa cookies de publicidad ni de analítica. En el almacenamiento local de tu navegador solo se guarda la sesión (para no pedirte la contraseña cada vez) y si quieres mantenerla iniciada. Tus reservas, favoritos y datos de cuenta viajan cifrados a nuestros servidores.</p>
+            <p>Puedes borrar estos datos en cualquier momento cerrando sesión o desde los ajustes de tu navegador.</p>
           </div>
-
-          <div class="input-card">
-            <h2 style="font-size:15px; font-weight:800; color:var(--navy); margin-bottom:8px;">Preferencias de privacidad</h2>
-
-            <div class="switch-row">
-              <div>
-                <div style="font-size:13.5px; font-weight:800; color:var(--ink);">Técnicas y de sesión (Obligatorias)</div>
-                <div style="font-size:12px; color:var(--mute);">Necesarias para iniciar sesión, guardar reservas y mostrar tu código PIN.</div>
-              </div>
-              <button type="button" role="switch" aria-checked="true" class="toggle-switch on" style="opacity:0.65; cursor:default;" aria-label="Cookies técnicas obligatorias"></button>
-            </div>
-
-            <div class="switch-row">
-              <div>
-                <div style="font-size:13.5px; font-weight:800; color:var(--ink);">Preferencias de barrio y filtros</div>
-                <div style="font-size:12px; color:var(--mute);">Recuerda tu barrio favorito y tus salones guardados.</div>
-              </div>
-              <button type="button" role="switch" aria-checked="${c.personalization}" class="toggle-switch ${c.personalization ? 'on' : ''}" data-action="toggleCookiePref" data-arg="personalization" aria-label="Preferencias de barrio"></button>
-            </div>
-
-            <div class="switch-row">
-              <div>
-                <div style="font-size:13.5px; font-weight:800; color:var(--ink);">Analítica anónima de uso</div>
-                <div style="font-size:12px; color:var(--mute);">Nos ayuda a saber qué horarios tienen más demanda en tu ciudad.</div>
-              </div>
-              <button type="button" role="switch" aria-checked="${c.analytics}" class="toggle-switch ${c.analytics ? 'on' : ''}" data-action="toggleCookiePref" data-arg="analytics" aria-label="Analítica anónima"></button>
-            </div>
-
-            <button type="button" class="btn-pill navy" style="margin-top:14px;" data-action="saveCookiePrefs">Guardar preferencias</button>
-          </div>
-
         </div>
       `;
     }
+
 
     /* ==========================================================================
        12. PANEL DE GESTIÓN DE NEGOCIO / SALÓN (DETECTADO AUTOMÁTICAMENTE)
@@ -2197,7 +1852,7 @@
     function viewAdminDash() {
       const st = ADMIN.stats || {};
       const tab = STATE.adminTab;
-      const tabs = [['clients', 'Clientes'], ['businesses', 'Comercios'], ['bookings', 'Reservas']];
+      const tabs = [['clients', 'Clientes'], ['businesses', 'Comercios'], ['bookings', 'Reservas'], ['tickets', 'Soporte']];
       const statBox = (label, value) => `
         <div class="input-card" style="margin-bottom:0; padding:14px;">
           <div style="font-size:11px; font-weight:700; color:var(--mute); margin-bottom:4px;">${esc(label)}</div>
@@ -2213,7 +1868,6 @@
             <div style="font-weight:800; font-size:15px; color:var(--navy); margin-bottom:6px;">${esc(c.name)}</div>
             ${adminRow('Email', c.email || '—')}
             ${adminRow('Teléfono', c.phone || '—')}
-            ${adminRow('Barrio', c.neighborhood)}
             ${adminRow('Alta', fmtDate(c.created_at))}
             ${adminRow('Citas activas / totales', `${c.bookings_active} / ${c.bookings_total}`)}
             ${adminRow('Gastado (reservas activas)', eur(c.spent))}
@@ -2238,6 +1892,18 @@
             ${adminRow('Alta', fmtDate(b.created_at))}
           </div>
         `).join('') : '<p style="font-size:13px; color:var(--mute); padding:12px 0;">No hay comercios que coincidan.</p>';
+      } else if (tab === 'tickets') {
+        list = ADMIN.tickets.length ? ADMIN.tickets.map(t => `
+          <div class="input-card" style="padding:14px 16px;">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:6px;">
+              <span style="font-weight:800; font-size:14.5px; color:var(--navy);">${esc(t.name)}</span>
+              <span style="font-size:11.5px; color:var(--mute); font-weight:600;">${esc(fmtDate(t.created_at))}</span>
+            </div>
+            ${adminRow('Email', t.email || '—')}
+            ${adminRow('Tipo de cuenta', t.role === 'biz' ? 'Comercio' : t.role === 'admin' ? 'Administrador' : 'Cliente')}
+            <p style="font-size:13px; color:var(--ink); line-height:1.5; margin-top:8px; white-space:pre-wrap; word-break:break-word;">${esc(t.message)}</p>
+          </div>
+        `).join('') : '<p style="font-size:13px; color:var(--mute); padding:12px 0;">No hay mensajes de soporte.</p>';
       } else {
         list = ADMIN.bookings.length ? ADMIN.bookings.map(b => `
           <div class="input-card" style="padding:14px 16px;">
@@ -2281,11 +1947,11 @@
 
           <div style="display:flex; gap:6px; background:var(--card-soft); padding:5px; border-radius:14px; margin-bottom:12px;">
             ${tabs.map(([k, label]) => `
-              <button type="button" data-action="adminTab" data-arg="${k}" style="flex:1; padding:9px; border-radius:10px; font-size:13px; font-weight:800; ${tab === k ? 'background:var(--navy); color:#FFFFFF;' : 'color:var(--mute);'}">${label}</button>
+              <button type="button" data-action="adminTab" data-arg="${k}" style="flex:1; padding:9px 4px; border-radius:10px; font-size:12.5px; font-weight:800; ${tab === k ? 'background:var(--navy); color:#FFFFFF;' : 'color:var(--mute);'}">${label}</button>
             `).join('')}
           </div>
 
-          ${tab !== 'bookings' ? `
+          ${tab === 'clients' || tab === 'businesses' ? `
             <div class="search-bar">
               ${ICONS.search}
               <input type="search" id="admin-search" value="${esc(STATE.adminSearch)}" maxlength="80"
@@ -2295,7 +1961,7 @@
           ` : ''}
 
           <div class="section-head">
-            <h2 class="section-title">${tab === 'clients' ? 'Clientes' : tab === 'businesses' ? 'Comercios' : 'Últimas reservas'}</h2>
+            <h2 class="section-title">${tab === 'clients' ? 'Clientes' : tab === 'businesses' ? 'Comercios' : tab === 'tickets' ? 'Mensajes de soporte' : 'Últimas reservas'}</h2>
             <button type="button" data-action="adminRefresh" class="section-sub" style="font-weight:800;">Actualizar</button>
           </div>
           ${list}
@@ -2342,16 +2008,12 @@
         home: viewConsumerHome,
         detail: viewSlotDetail,
         checkout: viewCheckout,
-        card_form: viewCardForm,
         success: viewBookingSuccess,
         bookings: viewBookings,
         favorites: viewFavorites,
-        radar: viewRadar,
-        how: viewHowItWorks,
         account_profile: viewAccountProfile,
         account_email: viewAccountEmail,
         account_security: viewAccountSecurity,
-        account_notifications: viewAccountNotifications,
         account_payments: viewAccountPayments,
         legal_help: viewLegalHelp,
         legal_privacy: viewLegalPrivacy,
@@ -2366,17 +2028,47 @@
       // Control de acceso en el cliente (la autorización real la hace el servidor).
       const publicViews = ['boot', 'config_error', 'login', 'reset_password'];
       const bizViews = ['biz_dash', 'biz_new', 'biz_settings'];
-      const cliViews = ['home', 'detail', 'checkout', 'card_form', 'success', 'bookings', 'favorites', 'radar', 'how'];
+      const cliViews = ['home', 'detail', 'checkout', 'success', 'bookings', 'favorites'];
       if (!publicViews.includes(STATE.view) && !STATE.user) STATE.view = 'login';
       const adminViews = ['admin_dash'];
       if (STATE.role === 'biz' && (cliViews.includes(STATE.view) || adminViews.includes(STATE.view))) STATE.view = 'biz_dash';
-      if (STATE.role === 'cli' && (bizViews.includes(STATE.view) || adminViews.includes(STATE.view))) STATE.view = 'home';
+      if (STATE.role === 'cli' && (bizViews.includes(STATE.view) || adminViews.includes(STATE.view) || STATE.view === 'account_payments')) STATE.view = 'home';
       if (STATE.role === 'admin' && (cliViews.includes(STATE.view) || bizViews.includes(STATE.view) || STATE.view === 'account_payments')) STATE.view = 'admin_dash';
 
       const activeRenderer = views[STATE.view] || viewLogin;
       const drawerHtml = STATE.user && !publicViews.includes(STATE.view) ? renderDrawer() : '';
-      $('view-container').innerHTML = `${activeRenderer()}${drawerHtml}`;
+      const container = $('view-container');
+
+      // Si se repinta la misma pantalla (refresco cada 30 s, tiempo real, búsqueda…)
+      // se conserva la posición de scroll, el carrusel y el campo con foco, y no se
+      // repite la animación de entrada.
+      const screenKey = `${STATE.view}:${STATE.view === 'detail' ? STATE.detailSlotId : ''}`;
+      const same = screenKey === lastScreenKey;
+      const prevScroll = same ? (container.querySelector('.scroll-area') || {}).scrollTop || 0 : 0;
+      const prevCarousel = same ? (container.querySelector('#featured-carousel') || {}).scrollLeft || 0 : 0;
+      const active = document.activeElement;
+      const focusId = same && active && active.id && container.contains(active) ? active.id : null;
+      const sel = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+
+      container.innerHTML = `${activeRenderer()}${drawerHtml}`;
+      lastScreenKey = screenKey;
+
+      if (same) {
+        const area = container.querySelector('.scroll-area');
+        if (area) {
+          area.classList.remove('fade-in');
+          area.scrollTop = prevScroll;
+        }
+        const car = container.querySelector('#featured-carousel');
+        if (car) car.scrollLeft = prevCarousel;
+        const el = focusId && document.getElementById(focusId);
+        if (el) {
+          el.focus({ preventScroll: true });
+          if (sel) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* tipo sin selección */ } }
+        }
+      }
     }
+    let lastScreenKey = '';
 
     function homeViewFor(role) {
       return role === 'admin' ? 'admin_dash' : role === 'biz' ? 'biz_dash' : 'home';
@@ -2543,7 +2235,6 @@
       CACHE.bookings = [];
       CACHE.favorites = new Set();
       CACHE.favoriteSlots = [];
-      CACHE.cards = [];
       CACHE.bizSlots = [];
       ADMIN.stats = null;
       ADMIN.clients = [];
@@ -2587,13 +2278,7 @@
     }
 
     function setSort(sortBy) {
-      STATE.sortBy = ['soon', 'discount', 'price', 'rating'].includes(sortBy) ? sortBy : 'soon';
-      render();
-    }
-
-    function setWalk(maxWalkMins) {
-      const n = Number(maxWalkMins);
-      STATE.maxWalkMins = [5, 10, 15, 99].includes(n) ? n : 99;
+      STATE.sortBy = ['soon', 'discount', 'price'].includes(sortBy) ? sortBy : 'soon';
       render();
     }
 
@@ -2601,7 +2286,6 @@
       STATE.selectedCat = 'Todos';
       STATE.searchQuery = '';
       STATE.sortBy = 'soon';
-      STATE.maxWalkMins = 99;
       STATE.featuredIndex = 0;
       STATE.filterOpen = false;
       render();
@@ -2629,20 +2313,20 @@
     }
 
     function stepDetailSlide(dir) {
-      STATE.detailSlide = (STATE.detailSlide + Number(dir) + 3) % 3;
+      STATE.detailSlide = (STATE.detailSlide + Number(dir) + 2) % 2;
       render();
     }
 
     function setDetailSlide(idx) {
       const n = Number(idx);
-      STATE.detailSlide = [0, 1, 2].includes(n) ? n : 0;
+      STATE.detailSlide = [0, 1].includes(n) ? n : 0;
       render();
     }
 
     async function shareSlot(slotId) {
       const s = findSlot(Number(slotId));
       if (!s) return;
-      const text = `${s.s} en ${s.biz} hoy a las ${formatHour(s.t)} por ${eur(finalPrice(s))} (−${s.disc}%) en Gappy`;
+      const text = `${s.s} en ${s.biz}, ${dayLabel(s.t).toLowerCase()} a las ${formatHour(s.t)}, por ${eur(finalPrice(s))} (−${s.disc}%) en Gappy`;
       try {
         if (navigator.share) {
           await navigator.share({ text, url: appUrl() });
@@ -2674,77 +2358,16 @@
       });
     }
 
-    function openCardForm(returnView) {
-      STATE.cardReturnView = returnView === 'account_payments' ? 'account_payments' : 'checkout';
-      navTo('card_form');
-    }
-
-    function formatCardNum(inp) {
-      const digits = inp.value.replace(/\D/g, '').slice(0, 19);
-      inp.value = digits.replace(/(.{4})/g, '$1 ').trim();
-    }
-
-    function formatCardExp(inp) {
-      const digits = inp.value.replace(/\D/g, '').slice(0, 4);
-      inp.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
-    }
-
-    function luhnValid(digits) {
-      let sum = 0;
-      let dbl = false;
-      for (let i = digits.length - 1; i >= 0; i--) {
-        let d = Number(digits[i]);
-        if (dbl) { d *= 2; if (d > 9) d -= 9; }
-        sum += d;
-        dbl = !dbl;
-      }
-      return sum % 10 === 0;
-    }
-
-    function handleCardSubmit(e) {
-      const numInput = $('card-num');
-      const digits = numInput.value.replace(/\D/g, '');
-      const exp = $('card-exp').value.match(/^(\d{2})\/(\d{2})$/);
-      const cvc = $('card-cvc').value.replace(/\D/g, '');
-      if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return toast('Introduce un número de tarjeta válido');
-      if (!exp || Number(exp[1]) < 1 || Number(exp[1]) > 12) return toast('Caducidad no válida (MM/AA)');
-      if (cvc.length < 3) return toast('CVC no válido');
-
-      const brand = /^4/.test(digits) ? 'VISA' : /^(5[1-5]|2[2-7])/.test(digits) ? 'MASTERCARD' : /^3[47]/.test(digits) ? 'AMEX' : 'CARD';
-      const params = { p_brand: brand, p_last4: digits.slice(-4), p_exp_month: Number(exp[1]), p_exp_year: 2000 + Number(exp[2]) };
-
-      // El número completo y el CVC NUNCA salen del navegador: se borran ya.
-      numInput.value = '';
-      $('card-cvc').value = '';
-
-      withBusy(async () => {
-        const cardId = await rpc('add_payment_card', params);
-        await fetchClientData();
-        if (STATE.cardReturnView === 'checkout') {
-          await bookNow(`card:${cardId}`);
-        } else {
-          toast('Tarjeta guardada');
-          navTo('account_payments');
-        }
-      });
-    }
-
     function completeBooking(method) {
       withBusy(() => bookNow(method));
     }
 
     function bookNow(method) {
-      const raw = String(method || '');
-      let p_method = raw;
-      let p_card_id = null;
-      if (raw.startsWith('card:')) {
-        p_method = 'card';
-        p_card_id = Number(raw.slice(5));
-      }
-      if (!['apple_pay', 'salon', 'card'].includes(p_method)) return Promise.resolve();
+      // De momento el único método real es pagar en el salón.
+      if (method !== 'salon') return Promise.resolve();
       return (async () => {
         try {
-          const res = await rpc('book_slot', { p_slot_id: STATE.detailSlotId, p_method, p_card_id });
+          const res = await rpc('book_slot', { p_slot_id: STATE.detailSlotId, p_method: 'salon', p_card_id: null });
           STATE.lastConfirmation = {
             service: res.service,
             biz: res.biz,
@@ -2765,33 +2388,11 @@
     }
 
     function releaseUserBooking(bookingId) {
+      if (!window.confirm('¿Liberar esta cita? El hueco volverá a estar disponible para otras personas.')) return;
       withBusy(async () => {
         await rpc('cancel_booking', { p_booking_id: Number(bookingId) });
         await Promise.all([fetchLiveSlots(), fetchClientData()]);
         toast('Turno liberado · Vuelve a estar disponible');
-        render();
-      });
-    }
-
-    function toggleRadarCat(cat) {
-      if (!CATEGORIES.includes(cat)) return;
-      const list = STATE.radarDraft ? [...STATE.radarDraft] : [...currentUser().radarCats];
-      const idx = list.indexOf(cat);
-      if (idx >= 0 && list.length > 1) list.splice(idx, 1);
-      else if (idx < 0) list.push(cat);
-      STATE.radarDraft = list;
-      render();
-    }
-
-    function saveRadar(e) {
-      const tel = $('radar-tel').value.trim();
-      if (!tel) return;
-      const cats = STATE.radarDraft || currentUser().radarCats;
-      withBusy(async () => {
-        await rpc('save_radar', { p_phone: tel, p_cats: cats });
-        await fetchProfile();
-        STATE.radarDraft = null;
-        toast('Radar WhatsApp guardado');
         render();
       });
     }
@@ -2802,7 +2403,7 @@
     function saveAccountProfile(e) {
       const name = $('prof-name').value.trim();
       const phone = $('prof-phone').value.trim();
-      const neighborhood = $('prof-hood').value;
+      const neighborhood = $('prof-hood') ? $('prof-hood').value : currentUser().neighborhood;
       const addrInput = $('prof-address');
       if (!name || !phone || !BARRIOS.includes(neighborhood)) return;
       withBusy(async () => {
@@ -2894,32 +2495,6 @@
       render();
     }
 
-    function toggleNotifPref(key) {
-      const map = { whatsappUrgent: 'notif_whatsapp_urgent', reminder30: 'notif_reminder30', barrioDigest: 'notif_barrio_digest' };
-      const col = map[key];
-      if (!col || !CACHE.profile) return;
-      const next = !CACHE.profile[col];
-      withBusy(async () => {
-        await rpc('update_notifications', {
-          p_whatsapp_urgent: key === 'whatsappUrgent' ? next : null,
-          p_reminder30: key === 'reminder30' ? next : null,
-          p_barrio_digest: key === 'barrioDigest' ? next : null
-        });
-        CACHE.profile[col] = next;
-        toast('Preferencia de notificación actualizada');
-        render();
-      });
-    }
-
-    function removeUserCard(cardId) {
-      withBusy(async () => {
-        await rpc('remove_payment_card', { p_card_id: Number(cardId) });
-        await fetchClientData();
-        toast('Tarjeta eliminada');
-        render();
-      });
-    }
-
     function saveBizBank(e) {
       const fiscalName = $('biz-fiscal-name').value.trim();
       const cif = $('biz-cif').value.trim();
@@ -2928,7 +2503,7 @@
       withBusy(async () => {
         await rpc('save_business_billing', { p_fiscal_name: fiscalName, p_cif: cif, p_iban: iban });
         await fetchProfile();
-        toast('Datos bancarios y fiscales guardados');
+        toast('Datos fiscales guardados');
         render();
       });
     }
@@ -2939,7 +2514,7 @@
       withBusy(async () => {
         await rpc('send_support_ticket', { p_message: msg });
         $('sup-msg').value = '';
-        toast('Consulta enviada · Te respondemos en breve');
+        toast('Mensaje enviado. Te responderemos por email.');
       });
     }
 
@@ -2969,17 +2544,6 @@
         navTo('login');
         toast('Tu cuenta se ha eliminado');
       });
-    }
-
-    function toggleCookiePref(key) {
-      if (!['personalization', 'analytics'].includes(key)) return;
-      COOKIE_PREFS[key] = !COOKIE_PREFS[key];
-      render();
-    }
-
-    function saveCookiePrefs() {
-      safeStorageSet(localStorage, COOKIE_PREFS_KEY, JSON.stringify(COOKIE_PREFS));
-      toast('Preferencias de cookies guardadas');
     }
 
     /* ==========================================================================
@@ -3040,7 +2604,7 @@
 
     /* ---------- Acciones del panel de administración ---------- */
     function adminTab(tab) {
-      if (!['clients', 'businesses', 'bookings'].includes(tab)) return;
+      if (!['clients', 'businesses', 'bookings', 'tickets'].includes(tab)) return;
       STATE.adminTab = tab;
       STATE.adminSearch = '';
       ADMIN.loading = true;
@@ -3101,21 +2665,21 @@
     const CLICK_ACTIONS = {
       navTo, setAuthMode, logout, toggleDrawer, drawerNav, toggleFilterSheet, resetFilters,
       openSlotDetail, toggleFavorite, quickBookFromCard, stepDetailSlide, setDetailSlide,
-      shareSlot, openCardForm, completeBooking, releaseUserBooking, toggleRadarCat,
-      toggleSecurityPref, toggleNotifPref, removeUserCard, requestDataExport, requestAccountDeletion,
-      toggleCookiePref, saveCookiePrefs, removeBizSlot, selectCategory, setSort, setWalk,
+      shareSlot, completeBooking, releaseUserBooking,
+      toggleSecurityPref, requestDataExport, requestAccountDeletion,
+      removeBizSlot, selectCategory, setSort,
       adminTab, adminRefresh, adminMakeBusiness,
       handleSearchInput: () => handleSearchInput('')
     };
     const SUBMIT_ACTIONS = {
-      handleUnifiedLogin, handleRegister, handleForgot, handleResetPassword, handleCardSubmit,
-      saveRadar, saveAccountProfile, saveAccountEmail, saveAccountSecurity, saveBizBank,
+      handleUnifiedLogin, handleRegister, handleForgot, handleResetPassword,
+      saveAccountProfile, saveAccountEmail, saveAccountSecurity, saveBizBank,
       sendSupportTicket, createBizSlot, saveBizProfile
     };
     const INPUT_ACTIONS = {
       handleSearchInput: el => handleSearchInput(el.value),
       updatePasswordStrength: el => updatePasswordStrength(el.value),
-      formatCardNum, formatCardExp, adminSearch,
+      adminSearch,
       updateBizPreview: () => updateBizPreview()
     };
 

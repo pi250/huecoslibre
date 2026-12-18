@@ -268,6 +268,10 @@ select tests.must_fail('Cliente se convierte en comercio con admin_set_business'
 select tests.as_user('00000000-0000-0000-0000-0000000000b2');
 select tests.must_fail('Comercio pide el listado de clientes', 'select public.admin_list_clients()');
 select tests.must_fail('Comercio ve reservas de todos', 'select public.admin_recent_bookings()');
+select tests.must_fail('Comercio lee los mensajes de soporte de todos', 'select public.admin_list_tickets()');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select tests.must_fail('Cliente lee los mensajes de soporte de todos', 'select public.admin_list_tickets()');
+select public.send_support_ticket('Hola, tengo una duda con mi cita');
 
 select tests.as_user('00000000-0000-0000-0000-0000000000ad');
 select tests.must_equal('Admin ve todos los clientes (alice, bob, eve)',
@@ -278,6 +282,8 @@ select tests.must_equal('Admin busca cliente por email',
   (public.admin_list_clients('bob@') -> 0 ->> 'email'), 'bob@test.local');
 select tests.must_equal('Admin ve el IBAN solo enmascarado',
   (select string_agg(x ->> 'iban_masked', ',' order by x ->> 'name') from json_array_elements(public.admin_list_businesses()) x), '•••• 7892,•••• 1332');
+select tests.must_equal('Admin lee el mensaje de soporte con el email de quien escribe',
+  (public.admin_list_tickets() -> 0 ->> 'email'), 'alice@test.local');
 select tests.must_fail('Admin reserva como si fuera cliente', 'select public.book_slot(110, ''salon'')');
 select tests.must_count('Admin no lee la tabla de reservas directamente (solo vía funciones)', 'select * from public.bookings', 0);
 select tests.must_count('Admin no lee datos bancarios completos', 'select * from public.business_billing', 0);
